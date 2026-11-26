@@ -36,7 +36,9 @@
 ## 5. 배포·검증
 
 - 컨테이너는 `appuser`(uid 10001) 비루트 사용자로 실행하고, `/app/data`만 쓰기 가능하게 둔다.
-- `HEALTHCHECK`가 `/api/health`를 호출한다. 실패하면 `docker compose ps`에서 unhealthy로 보인다.
+- `HEALTHCHECK`가 `/api/health`를 호출한다. 이 엔드포인트는 SQLite에 `SELECT 1`을 실행하므로
+  DB 파일 손상·권한 문제가 있으면 503을 반환하고, `docker compose ps`에서 unhealthy로 보인다.
+  실패 본문에는 내부 경로·예외 문자열을 넣지 않는다.
 - `.dockerignore`가 `.env`, `docs/`, `tests/`, 로컬 DB·아티팩트를 이미지에서 제외한다.
 - 외부 LLM API·비밀키·실제 문서는 이미지와 CI 어디에도 넣지 않는다.
 - Render Blueprint는 `render.yaml`에 고정한다. SQLite 지속성이 필요하면 유료 persistent disk 또는 Postgres 전환을 별도 결정한다. 읽기 전용 공개 데모는 DB 초기화돼도 보안 계약이 유지된다.

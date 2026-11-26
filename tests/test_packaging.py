@@ -236,6 +236,7 @@ def test_phase_reviews_exist_for_every_phase() -> None:
         "phase-17.md",
         "phase-17i.md",
         "phase-17j.md",
+        "phase-17k.md",
     ]
 
 
@@ -296,7 +297,7 @@ def test_handoff_seed_is_valid_and_tracks_state() -> None:
 
     data = yaml.safe_load(read("handoff.seed.yaml"))
     assert data["schema"] == "handoff-seed-1"
-    assert data["status"] == "phase-17j-handoff-consistency"
+    assert data["status"] == "phase-17k-health-readiness"
     assert data["versions"]["dataset"] == "synth-2026-11-26.3"
     assert data["verified"]["tests_passed"] >= 174
     assert data["verified"]["evaluation_reports"]["files"]["evaluation_layout2"].endswith(

@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import sqlite3
+
 from fastapi import APIRouter, File, Query, Request, UploadFile
+from fastapi.responses import JSONResponse
 
 from app.api.schemas import CorrectionRequest, DecisionRequest
 from app.domain.fields import FIELD_LABELS
@@ -21,9 +24,26 @@ from app.version import (
 router = APIRouter(prefix="/api")
 
 
-@router.get("/health")
-def health(request: Request) -> dict:
-    return {"status": "ok", "version": APP_VERSION, "name": APP_NAME}
+@router.get("/health", response_model=None)
+def health(request: Request) -> dict | JSONResponse:
+    try:
+        request.app.state.db.ping()
+    except (sqlite3.Error, OSError):
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "error",
+                "database": "unavailable",
+                "version": APP_VERSION,
+                "name": APP_NAME,
+            },
+        )
+    return {
+        "status": "ok",
+        "version": APP_VERSION,
+        "name": APP_NAME,
+        "database": "ok",
+    }
 
 
 @router.get("/meta")

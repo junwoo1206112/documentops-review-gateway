@@ -200,6 +200,11 @@ class Database:
             counts[row["status"]] = row["count"]
         return counts
 
+    def ping(self) -> None:
+        """Readiness probe. 실제로 쿼리가 실행되지 않으면 예외를 그대로 올린다."""
+        with self.read() as connection:
+            connection.execute("SELECT 1").fetchone()
+
 
 def parse_value(raw: str):
     return json.loads(raw)

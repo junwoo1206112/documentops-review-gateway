@@ -17,6 +17,7 @@ def test_health_and_meta(client: TestClient) -> None:
     health = client.get("/api/health")
     assert health.status_code == 200
     assert health.json()["status"] == "ok"
+    assert health.json()["database"] == "ok"
 
     meta = client.get("/api/meta")
     assert meta.status_code == 200
@@ -24,6 +25,21 @@ def test_health_and_meta(client: TestClient) -> None:
     assert len(body["rules"]) == 8
     assert "MISSING_EVIDENCE" in {rule["rule_id"] for rule in body["rules"]}
     assert body["statuses"] == ["INGESTED", "PENDING_REVIEW", "HOLD", "APPROVED", "REJECTED"]
+
+
+def test_health_reports_503_when_database_is_unavailable(client: TestClient, monkeypatch) -> None:
+    import sqlite3
+
+    def unavailable() -> None:
+        raise sqlite3.OperationalError("secret internal path")
+
+    monkeypatch.setattr(client.app.state.db, "connect", unavailable)
+    response = client.get("/api/health")
+    assert response.status_code == 503
+    body = response.json()
+    assert body["status"] == "error"
+    assert body["database"] == "unavailable"
+    assert "secret" not in response.text
 
 
 def test_upload_normal_document_is_pending_review(client: TestClient, demo_bytes) -> None:
