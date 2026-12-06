@@ -42,6 +42,16 @@ def test_health_reports_503_when_database_is_unavailable(client: TestClient, mon
     assert "secret" not in response.text
 
 
+def test_health_rejects_database_without_documents_table(
+    client: TestClient, monkeypatch, tmp_path
+) -> None:
+    monkeypatch.setattr(client.app.state.db, "path", tmp_path / "empty.sqlite")
+    response = client.get("/api/health")
+    assert response.status_code == 503
+    assert response.json()["database"] == "unavailable"
+    assert "no such table" not in response.text
+
+
 def test_upload_normal_document_is_pending_review(client: TestClient, demo_bytes) -> None:
     response = upload(client, "DEMO-0001.txt", demo_bytes("DEMO-0001.txt"))
     assert response.status_code == 201

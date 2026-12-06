@@ -201,9 +201,9 @@ class Database:
         return counts
 
     def ping(self) -> None:
-        """Readiness probe. 실제로 쿼리가 실행되지 않으면 예외를 그대로 올린다."""
+        """Check that the documents table and essential columns are readable."""
         with self.read() as connection:
-            connection.execute("SELECT 1").fetchone()
+            connection.execute("SELECT id, status FROM documents LIMIT 1").fetchone()
 
 
 def parse_value(raw: str):

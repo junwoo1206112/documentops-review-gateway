@@ -40,7 +40,7 @@
 
 | 항목 | 확인한 결과 | 직접 확인 |
 |---|---|---|
-| 회귀 테스트 | 182개 테스트 통과(2026-11-27 기준) | [CI 워크플로](https://github.com/junwoo1206112/documentops-review-gateway/actions/workflows/ci.yml) |
+| 회귀 테스트 | 183개 테스트 통과(2026-12-07 기준) | [CI 워크플로](https://github.com/junwoo1206112/documentops-review-gateway/actions/workflows/ci.yml) |
 | 레이아웃 평가 | 각 36/36 문서 일치, 규칙 일치 36/36 | [평가 화면](https://documentops-review-gateway-demo.onrender.com/evaluation) |
 | HOLD 안전성 | HOLD 재현 19/19, 오보류 0/17 | [평가 정의](../evaluation.md) |
 | 근거 검사 | 410/412 verified; 부족 2건은 의도된 파생 총액 | [평가 정의](../evaluation.md) |

@@ -2,7 +2,7 @@
 
 최신화: 2026-11-27  
 기준: `main` (2026-11-27, Phase 17-K)  
-현재 검증: 로컬 `182 passed`, dataset integrity 통과, 원격 CI 성공.
+현재 검증: 로컬 `183 passed`, dataset integrity 통과, 원격 CI는 이전 커밋 기준 성공.
 
 ## 한눈에 보는 상태
 

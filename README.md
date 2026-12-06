@@ -121,7 +121,7 @@ python -m venv .venv
 # source .venv/bin/activate         # Linux/macOS
 pip install -e ".[dev]"
 
-python -m pytest -q                 # 182 passed (2026-11-27, Python 3.12.10)
+python -m pytest -q                 # 183 passed (2026-12-07, Python 3.12.10)
 python tools/generate_dataset.py --check
 python -m app.inspect fixtures/evaluation/DOC-0001.txt
 
