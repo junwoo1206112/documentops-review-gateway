@@ -1,6 +1,6 @@
 ﻿# DocumentOps Review Gateway
 
-[![CI](https://github.com/junwoo1206112/documentops-review-gateway/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/junwoo1206112/documentops-review-gateway/actions/runs/45697512065)
+[![CI](https://github.com/junwoo1206112/documentops-review-gateway/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/junwoo1206112/documentops-review-gateway/actions/workflows/ci.yml?query=branch%3Amain)
 
 > 합성 한국어 업무 문서를 **원문 근거 → 규칙 검증 → 사람 승인 → 감사 이력 → 공개 평가** 흐름으로
 > 안전하게 처리하는 포트폴리오 프로젝트입니다.
@@ -20,7 +20,7 @@
 
 1. **근거 없는 값은 승인될 수 없다.** 모든 추출 필드는 `page / char_start / char_end / evidence_excerpt`를 가진다.
 2. **blocking 검증 오류가 1건이라도 있으면 `HOLD`다.** 자동 승인 경로는 존재하지 않는다.
-3. **승인·반려는 사람만, 사유와 검토자 별칭을 필수로 남긴다.** 모든 상태 변경은 append-only 감사에 기록된다.
+3. **승인·반려에는 사유와 검토자 별칭을 필수로 남긴다.** 사람이 검토하도록 설계했지만 데모에는 검토자 신원 인증이 없으므로 별칭이 실제 사람임을 보장하지 않는다. 상태 변경은 append-only 감사에 기록된다.
 
 ## 60초 데모
 
