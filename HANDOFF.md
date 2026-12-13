@@ -282,13 +282,16 @@ POST /api/documents/{id}/revalidate
 - 조치: README 상단에 `ci.yml`의 `main` 배지를 추가하고, 클릭 시 첫 성공 실행으로 연결했다.
 - 주의: `render.yaml`·공개 URL은 만들지 않았다. 배포 주장도 하지 않는다.
 
-### R-002 — 45~60초 데모 영상 (완료)
+### R-002 — 45~60초 데모 영상 (공개 완료, 장면 보완 필요)
 
 - 왜: 포트폴리오에서 가장 중요한 증거. README의 60초 시나리오가 그대로 스토리보드다.
-- 장면: ① 정상 업로드(근거 표시) ② 금액 불일치 HOLD ③ 중복 HOLD ④ 사유 있는 승인
+- 의도한 장면: ① 정상 업로드(근거 표시) ② 금액 불일치 HOLD ③ 중복 HOLD ④ 사유 있는 승인
   ⑤ 사유 없음 422 / HOLD 승인 409 ⑥ 감사 이력.
 - 완료: `artifacts/documentops-demo.webm`을 실제 UI로 자동 녹화했다(1280×720, 56.8초).
-  첫 고지, 정상·HOLD·중복·승인·422·409·감사 흐름을 프레임으로 검수했다.
+  2026-12-14 2초 간격 프레임 검수 결과, 합성/mock 고지, 정상 `PENDING_REVIEW`, 금액 불일치 `HOLD`,
+  중복 `HOLD`, 사유 없음 422, `HOLD` 승인 409를 확인했다.
+- **미확인**: 성공 승인(`APPROVED`)과 감사 타임라인 장면은 영상에 나오지 않는다. 따라서 이 영상을
+  "승인·감사 흐름 포함"으로 표기하지 않는다. 두 장면을 추가한 재촬영이 필요하다.
 - 공개 완료: 2026-11-26, [GitHub Release v0.1.0-demo](https://github.com/junwoo1206112/documentops-review-gateway/releases/tag/v0.1.0-demo)에
   `documentops-demo.webm`(5.58MB)을 첨부했다. README에 asset URL·Release URL·날짜를 기록했다.
 - 준비 완료: [DocumentOps 전용 촬영 가이드](docs/reference/DOCUMENTOPS_DEMO_RECORDING.md)에

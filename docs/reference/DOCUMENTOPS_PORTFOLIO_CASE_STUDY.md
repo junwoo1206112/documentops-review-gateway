@@ -44,7 +44,7 @@
 | 레이아웃 평가 | 각 36/36 문서 일치, 규칙 일치 36/36 | [평가 화면](https://documentops-review-gateway-demo.onrender.com/evaluation) |
 | HOLD 안전성 | HOLD 재현 19/19, 오보류 0/17 | [평가 정의](../evaluation.md) |
 | 근거 검사 | 410/412 verified; 부족 2건은 의도된 파생 총액 | [평가 정의](../evaluation.md) |
-| 사용자 흐름 | 정상·HOLD·중복·승인·서버 차단·감사 이력 | [56.8초 데모 영상](https://github.com/junwoo1206112/documentops-review-gateway/releases/download/v0.1.0-demo/documentops-demo.webm) |
+| 사용자 흐름 | 영상 확인: 정상·HOLD·중복·422·409. 성공 승인·감사 타임라인은 화면에 없어 재촬영 대상 | [데모 영상](https://github.com/junwoo1206112/documentops-review-gateway/releases/download/v0.1.0-demo/documentops-demo.webm) |
 | 공개 시연 | 합성 데이터만 보이는 읽기 전용 Render 데모 | [공개 데모](https://documentops-review-gateway-demo.onrender.com) |
 
 공개 데모는 2026-11-27에 health `200`, 문서 4건, 쓰기 요청 `403`, 두 평가 리포트를 확인했다.
