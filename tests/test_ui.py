@@ -54,6 +54,22 @@ def test_form_decision_requires_reason(client: TestClient, demo_bytes) -> None:
     assert "사유는 필수" in response.text
 
 
+def test_review_waiting_message_disappears_after_approval(client: TestClient, demo_bytes) -> None:
+    created = client.post(
+        "/api/documents", files={"file": ("DEMO-0001.txt", demo_bytes("DEMO-0001.txt"))}
+    ).json()
+    document_id = created["document"]["id"]
+    assert "사람 판정을 기다립니다" in client.get(f"/documents/{document_id}").text
+
+    result = client.post(
+        f"/documents/{document_id}/decision",
+        data={"decision": "APPROVE", "reviewer_alias": "reviewer-a", "reason": "원문 확인"},
+    )
+    assert result.status_code == 200
+    assert "사람 판정을 기다립니다" not in result.text
+    assert "검증 이슈가 없습니다" in result.text
+
+
 def test_form_hold_approval_is_blocked(client: TestClient, demo_bytes) -> None:
     created = client.post(
         "/api/documents", files={"file": ("DEMO-0002.txt", demo_bytes("DEMO-0002.txt"))}

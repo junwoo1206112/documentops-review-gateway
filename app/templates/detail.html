@@ -46,7 +46,7 @@
     {% endfor %}
   </ul>
   {% else %}
-  <p class="ok">blocking 이슈가 없습니다. 사람 판정을 기다립니다.</p>
+  <p class="ok">검증 이슈가 없습니다.{% if document.status == "PENDING_REVIEW" %} 사람 판정을 기다립니다.{% endif %}</p>
   {% endif %}
 </section>
 

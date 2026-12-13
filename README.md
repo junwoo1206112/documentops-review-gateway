@@ -121,7 +121,7 @@ python -m venv .venv
 # source .venv/bin/activate         # Linux/macOS
 pip install -e ".[dev]"
 
-python -m pytest -q                 # 183 passed (2026-12-07, Python 3.12.10)
+python -m pytest -q                 # 184 passed (2026-12-14, Python 3.12.10)
 python tools/generate_dataset.py --check
 python -m app.inspect fixtures/evaluation/DOC-0001.txt
 
@@ -179,8 +179,11 @@ Blueprint로 연결하면 `PUBLIC_DEMO_READ_ONLY=true`가 적용되어 외부 �
 
 ## 데모 영상 촬영
 
-56.8초 연속 녹화본(WebM, 1280×720)은 실제 UI로 자동 생성·프레임 검수한 뒤
+56.8초 연속 녹화본(WebM, 1280×720)은 실제 UI로 자동 생성해
 [GitHub Release v0.1.0-demo](https://github.com/junwoo1206112/documentops-review-gateway/releases/tag/v0.1.0-demo)에 공개했습니다.
+2026-12-14 프레임 검수에서 합성/mock 고지, 정상·HOLD·중복·422·409 장면은 확인했지만,
+**성공 승인(`APPROVED`)과 감사 타임라인 장면은 영상에 없습니다.** 그 두 장면은 재촬영 대상이며,
+그전까지 영상이 승인·감사 흐름을 담았다고 표기하지 않습니다.
 실제 UI·API 차단 장면, 전용 격리 DB 실행법, 자막과 공개 전 체크리스트는
 [DocumentOps 데모 촬영 가이드](docs/reference/DOCUMENTOPS_DEMO_RECORDING.md)에 고정했습니다.
 asset SHA-256은 Release 화면에서 확인할 수 있습니다.
@@ -189,7 +192,7 @@ asset SHA-256은 Release 화면에서 확인할 수 있습니다.
 
 | Method | Path | 설명 |
 |---|---|---|
-| GET | `/api/health` | 상태·버전 |
+| GET | `/api/health` | 상태·버전·DB readiness (실패 시 503) |
 | GET | `/api/meta` | 버전, 필드·규칙 카탈로그 |
 | POST | `/api/documents` | 업로드(`multipart/form-data`, `file`) → 201 |
 | GET | `/api/documents` | 목록(`status`, `limit`, `offset`) |
