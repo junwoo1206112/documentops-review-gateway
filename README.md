@@ -9,7 +9,7 @@
 **AI 산출물을 실제 업무에 투입하기 전에 검증·보류·승인·추적하는 방법**입니다.
 
 **상태: Phase 0~12·14·14-I·15·17·17-I·17-J·17-K 완료** (계약 → 데이터 → 추출·검증 → 검토 UI/감사 → 평가 → Docker/CI → 운영·접근성 → 데모 공개 → 사람·품목 수정 → 두 번째 레이아웃 → LLM 계약 하네스 → 평가 증거 격리 → health readiness).
-원격 CI·배지와 56.8초 데모 영상 공개를 완료했고, Gate A 결정에 따라 **원문 재인용 필드 수정**을 추가했습니다.
+원격 CI·배지와 두 편의 시연 영상을 공개했고, Gate A 결정에 따라 **원문 재인용 필드 수정**을 추가했습니다.
 레이아웃별 평가 리포트를 분리해 `/evaluation`에서 함께 확인할 수 있습니다. OCR은 현재 릴리스에서
 의도적으로 채택하지 않고 텍스트 전용으로 유지합니다. 실제 LLM·운영화는 별도 Gate이며,
 [결정 기록](docs/decisions/pending.md)에 근거를 남겼습니다.
@@ -22,9 +22,12 @@
 2. **blocking 검증 오류가 1건이라도 있으면 `HOLD`다.** 자동 승인 경로는 존재하지 않는다.
 3. **승인·반려에는 사유와 검토자 별칭을 필수로 남긴다.** 사람이 검토하도록 설계했지만 데모에는 검토자 신원 인증이 없으므로 별칭이 실제 사람임을 보장하지 않는다. 상태 변경은 append-only 감사에 기록된다.
 
-## 60초 데모
+## 시연 영상
 
-[공개 데모 영상 다운로드 (WebM, 5.58MB)](https://github.com/junwoo1206112/documentops-review-gateway/releases/download/v0.1.0-demo/documentops-demo.webm) · [Release v0.1.0-demo](https://github.com/junwoo1206112/documentops-review-gateway/releases/tag/v0.1.0-demo) (2026-11-26)
+- [승인·감사 시연 (WebM, 49초)](https://github.com/junwoo1206112/documentops-review-gateway/releases/tag/portfolio-demo-v2): 로컬 합성 문서에서 `PENDING_REVIEW` → `APPROVED`와 접수·검증·판정 감사 이벤트 3건을 보여줍니다. 2026-12-14 공개. 검토자 별칭은 신원 인증이 아니며 영상은 무음·별도 자막 없음.
+- [초기 검증 시연 (WebM, 56.8초)](https://github.com/junwoo1206112/documentops-review-gateway/releases/tag/v0.1.0-demo): 업로드, `HOLD`, 중복, 422·409 오류를 보여줍니다. **성공 승인·감사 3건 장면은 이 영상에 없습니다.** 2026-11-26 공개.
+
+새 영상은 로컬 실행 화면입니다. [공개 Render 데모](https://documentops-review-gateway-demo.onrender.com/)의 배포 버전 및 임시 SQLite 데이터와 동일하다는 뜻은 아닙니다.
 
 | # | 행동 | 확인할 결과 |
 |---|---|---|
