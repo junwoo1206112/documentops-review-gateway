@@ -114,6 +114,29 @@ def test_p001_text_only_decision_is_consistent_across_handoff_docs() -> None:
         assert "텍스트 전용" in read(path), path
 
 
+def test_security_docs_match_actual_csp_and_readiness_query() -> None:
+    security = read("docs/security.md")
+    assert "default-src 'none'" in security
+    assert "script-src 'self'" not in security
+    assert "SELECT id, status FROM documents LIMIT 1" in security
+    assert "`SELECT 1`" not in security
+    assert "documents" in read("HANDOFF.md")
+    assert "SELECT 1" not in read("HANDOFF.md")
+
+
+def test_correction_scope_docs_match_item_cell_support() -> None:
+    rules = read("docs/rules.md")
+    adr = read("docs/adr/0003-human-correction.md")
+    pending = read("docs/decisions/pending.md")
+    assert "품목(`items[]`) 수정은 범위 밖" not in rules
+    assert "기존 품목 행의 단일 셀" in rules
+    assert "`row_anchor`" in rules
+    assert "스칼라 필드 6개만 지원한다" not in adr
+    assert "기존 품목 행의 단일 셀" in adr
+    assert "행 추가·삭제·재정렬" in adr
+    assert "기존 품목 행 단일 셀" in pending
+
+
 def test_readme_documents_runbook_and_limits() -> None:
     readme = read("README.md")
     for command in (
@@ -237,6 +260,7 @@ def test_phase_reviews_exist_for_every_phase() -> None:
         "phase-17i.md",
         "phase-17j.md",
         "phase-17k.md",
+        "phase-17l.md",
     ]
 
 
@@ -297,7 +321,7 @@ def test_handoff_seed_is_valid_and_tracks_state() -> None:
 
     data = yaml.safe_load(read("handoff.seed.yaml"))
     assert data["schema"] == "handoff-seed-1"
-    assert data["status"] == "phase-17k-health-readiness"
+    assert data["status"] == "phase-17l-review-consistency"
     assert data["versions"]["dataset"] == "synth-2026-11-26.3"
     assert data["verified"]["tests_passed"] >= 174
     assert data["verified"]["evaluation_reports"]["files"]["evaluation_layout2"].endswith(

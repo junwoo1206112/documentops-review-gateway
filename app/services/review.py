@@ -78,10 +78,7 @@ class ReviewService:
         )
         document_id = uuid.uuid4().hex
         now = utcnow()
-        doc_no_field = result.by_path().get("doc_no")
-        doc_no = (
-            doc_no_field.value if doc_no_field and isinstance(doc_no_field.value, str) else None
-        )
+        doc_no = self._result_doc_no(result)
 
         with self.db.transaction() as connection:
             connection.execute(
@@ -135,11 +132,15 @@ class ReviewService:
         return self.get(document_id)
 
     # --------------------------------------------------------------- revalidate
-    def revalidate(self, document_id: str) -> dict[str, Any]:
+    def revalidate(
+        self, document_id: str, *, expected_revision: int | None = None
+    ) -> dict[str, Any]:
         document = self._require_document(document_id)
+        self._assert_expected_revision(document, expected_revision)
         current = document["status"]
         if current in TERMINAL_STATUSES:
             raise ConflictError(f"{current} 문서는 재검증할 수 없습니다.")
+        current_revision = document["revision"]
 
         corrections = self._effective_corrections(document_id)
         result = self._process(document, corrections)
@@ -149,16 +150,25 @@ class ReviewService:
                 assert_transition(current, target)
             except InvalidTransition as exc:
                 raise ConflictError(str(exc)) from exc
+        effective_doc_no = self._result_doc_no(result)
 
         now = utcnow()
         with self.db.transaction() as connection:
             updated = connection.execute(
-                "UPDATE documents SET status = ?, duplicate_of = ? WHERE id = ? AND status = ?",
-                (target, result.duplicate_of, document_id, current),
+                "UPDATE documents SET status = ?, duplicate_of = ?, doc_no = ?, "
+                "revision = revision + 1 WHERE id = ? AND status = ? AND revision = ?",
+                (
+                    target,
+                    result.duplicate_of,
+                    effective_doc_no,
+                    document_id,
+                    current,
+                    current_revision,
+                ),
             )
             if updated.rowcount != 1:
                 raise ConflictError(
-                    "다른 요청이 먼저 상태를 바꿨습니다. 새로고침 후 다시 시도하세요."
+                    "다른 요청이 먼저 문서를 변경했습니다. 새로고침 후 다시 시도하세요."
                 )
             connection.execute(
                 "UPDATE validation_issues SET status = 'resolved' "
@@ -195,6 +205,7 @@ class ReviewService:
         char_start: int | None = None,
         char_end: int | None = None,
         row_anchor: str | None = None,
+        expected_revision: int | None = None,
     ) -> dict[str, Any]:
         """원문 재인용으로 검증되는 필드 수정. 수정 후 항상 재검증하며 승인하지 않는다."""
         alias, cleaned_reason = self._validate_actor(reviewer_alias, reason)
@@ -205,7 +216,9 @@ class ReviewService:
             )
 
         document = self._require_document(document_id)
+        self._assert_expected_revision(document, expected_revision)
         current = document["status"]
+        current_revision = document["revision"]
         if current in TERMINAL_STATUSES:
             raise ConflictError(f"{current} 문서는 수정할 수 없습니다.")
 
@@ -257,16 +270,25 @@ class ReviewService:
                 assert_transition(current, target)
             except InvalidTransition as exc:
                 raise ConflictError(str(exc)) from exc
+        effective_doc_no = self._result_doc_no(result)
 
         now = utcnow()
         with self.db.transaction() as connection:
             updated = connection.execute(
-                "UPDATE documents SET status = ?, duplicate_of = ? WHERE id = ? AND status = ?",
-                (target, result.duplicate_of, document_id, current),
+                "UPDATE documents SET status = ?, duplicate_of = ?, doc_no = ?, "
+                "revision = revision + 1 WHERE id = ? AND status = ? AND revision = ?",
+                (
+                    target,
+                    result.duplicate_of,
+                    effective_doc_no,
+                    document_id,
+                    current,
+                    current_revision,
+                ),
             )
             if updated.rowcount != 1:
                 raise ConflictError(
-                    "다른 요청이 먼저 상태를 바꿨습니다. 새로고침 후 다시 시도하세요."
+                    "다른 요청이 먼저 문서를 변경했습니다. 새로고침 후 다시 시도하세요."
                 )
             connection.execute(
                 """
@@ -339,13 +361,16 @@ class ReviewService:
         decision: str,
         reviewer_alias: str,
         reason: str,
+        expected_revision: int | None = None,
     ) -> dict[str, Any]:
         if decision not in DECISIONS:
             raise UnprocessableError(f"decision은 {', '.join(DECISIONS)} 중 하나여야 합니다.")
         alias, cleaned_reason = self._validate_actor(reviewer_alias, reason)
 
         document = self._require_document(document_id)
+        self._assert_expected_revision(document, expected_revision)
         current = document["status"]
+        current_revision = document["revision"]
         target = DECISION_TARGETS[decision]
         try:
             assert_transition(current, target)
@@ -358,8 +383,9 @@ class ReviewService:
         now = utcnow()
         with self.db.transaction() as connection:
             updated = connection.execute(
-                "UPDATE documents SET status = ? WHERE id = ? AND status = ?",
-                (target, document_id, current),
+                "UPDATE documents SET status = ?, revision = revision + 1 "
+                "WHERE id = ? AND status = ? AND revision = ?",
+                (target, document_id, current, current_revision),
             )
             if updated.rowcount != 1:
                 raise ConflictError("다른 판정이 먼저 기록되었습니다. 새로고침 후 다시 시도하세요.")
@@ -411,7 +437,13 @@ class ReviewService:
                 """,
                 [*params, limit, offset],
             ).fetchall()
-        return [dict(row) for row in rows], total
+            overrides = self._list_correction_overrides(connection)
+        items: list[dict[str, Any]] = []
+        for row in rows:
+            item = dict(row)
+            self._apply_list_overrides(item, overrides.get(item["id"], {}))
+            items.append(item)
+        return items, total
 
     def get(self, document_id: str) -> dict[str, Any]:
         document = self._require_document(document_id)
@@ -442,6 +474,9 @@ class ReviewService:
                 (document_id,),
             ).fetchall()
 
+        latest_corrections = {
+            row["path"]: json.loads(row["to_value_json"]) for row in correction_rows
+        }
         return {
             "document": {
                 "id": document["id"],
@@ -450,11 +485,12 @@ class ReviewService:
                 "size_bytes": document["size_bytes"],
                 "source_kind": document["source_kind"],
                 "status": document["status"],
-                "doc_no": document["doc_no"],
+                "doc_no": latest_corrections.get("doc_no", document["doc_no"]),
                 "duplicate_of": document["duplicate_of"],
                 "extractor_version": document["extractor_version"],
                 "ruleset_version": document["ruleset_version"],
                 "received_at": document["received_at"],
+                "revision": document["revision"],
             },
             "fields": self._field_payload(field_rows),
             "effective_fields": self._effective_field_payload(field_rows, correction_rows),
@@ -636,6 +672,41 @@ class ReviewService:
         ]
 
     # ------------------------------------------------------------------ helpers
+    @staticmethod
+    def _assert_expected_revision(document: Any, expected_revision: int | None) -> None:
+        if expected_revision is not None and expected_revision != document["revision"]:
+            raise ConflictError("문서가 변경되었습니다. 새로고침 후 다시 시도하세요.")
+
+    @staticmethod
+    def _result_doc_no(result: Any) -> str | None:
+        doc_no_field = result.by_path().get("doc_no")
+        if doc_no_field and isinstance(doc_no_field.value, str):
+            return doc_no_field.value
+        return None
+
+    @staticmethod
+    def _list_correction_overrides(connection: Any) -> dict[str, dict[str, Any]]:
+        rows = connection.execute(
+            "SELECT document_id, path, to_value_json FROM field_corrections "
+            "WHERE path IN ('vendor', 'total', 'doc_no') ORDER BY id"
+        ).fetchall()
+        overrides: dict[str, dict[str, Any]] = {}
+        for row in rows:
+            overrides.setdefault(row["document_id"], {})[row["path"]] = json.loads(
+                row["to_value_json"]
+            )
+        return overrides
+
+    @staticmethod
+    def _apply_list_overrides(item: dict[str, Any], overrides: dict[str, Any]) -> None:
+        if "vendor" in overrides:
+            item["vendor"] = overrides["vendor"]
+        if "total" in overrides:
+            total = overrides["total"]
+            item["total"] = f"{total:,}" if isinstance(total, int) else total
+        if "doc_no" in overrides:
+            item["doc_no"] = overrides["doc_no"]
+
     def _validate_actor(self, reviewer_alias: str, reason: str) -> tuple[str, str]:
         alias = (reviewer_alias or "").strip()
         cleaned_reason = (reason or "").strip()

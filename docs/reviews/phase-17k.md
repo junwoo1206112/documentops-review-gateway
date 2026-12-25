@@ -15,7 +15,7 @@
 
 | ID | 문제 | 영향 | 조치 | 회귀 방지 |
 |---|---|---|---|---|
-| P17K-1 | `/api/health`가 정적 JSON만 반환했다. | SQLite가 읽히지 않아도 Render/Docker가 healthy로 판단한다. 장애 복구가 늦어진다. | `Database.ping()`으로 `SELECT 1`을 실행하고, 실패 시 503 `{status:error, database:unavailable}`. | `test_health_reports_503_when_database_is_unavailable` |
+| P17K-1 | `/api/health`가 정적 JSON만 반환했다. | SQLite가 읽히지 않아도 Render/Docker가 healthy로 판단한다. 장애 복구가 늦어진다. | `Database.ping()`으로 `documents` 테이블의 `id, status`를 읽고, 실패 시 503 `{status:error, database:unavailable}`. | `test_health_reports_503_when_database_is_unavailable` |
 | P17K-2 | 실패 응답에 예외 메시지를 넣으면 경로·내부 정보가 노출될 수 있었다. | 보안 문서의 "오류에 내부 정보 없음" 원칙과 충돌. | 503 본문에 `version`·`name`만 포함하고 예외 문자열은 버린다. | 같은 테스트에서 `"secret" not in response.text` |
 | P17K-3 | 상태 계약 문서에 health의 DB 필드·503 의미가 없었다. | 운영자가 health 응답을 오해한다. | `docs/schema.md`·`docs/security.md`·README·HANDOFF에 의미를 명시. | 문서 링크·수치 가드 |
 
@@ -23,7 +23,7 @@
 
 ```text
 GET /api/health
-  → db.ping() (SELECT 1)
+  → db.ping() (SELECT id, status FROM documents LIMIT 1)
   → 성공: 200 {"status":"ok","version":"0.1.0","name":"...","database":"ok"}
   → 실패: 503 {"status":"error","database":"unavailable","version":"0.1.0","name":"..."}
 ```
@@ -43,7 +43,7 @@ GET /api/health
 
 ## 남은 위험
 
-- `SELECT 1`은 파일 전체 무결성(`PRAGMA integrity_check`)을 검사하지 않는다. 비용 때문에 readiness에는
+- readiness 쿼리는 파일 전체 무결성(`PRAGMA integrity_check`)을 검사하지 않는다. 비용 때문에 readiness에는
   최소 쿼리만 사용하고, 정밀 검사는 별도 운영 절차로 남긴다.
 - DB 쓰기 가능 여부는 확인하지 않는다. health는 읽기 준비도만 본다.
 - Render 무료 인스턴스의 슬립/중단은 health로 막을 수 없다.

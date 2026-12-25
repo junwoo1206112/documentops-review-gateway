@@ -1,0 +1,36 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  DocumentOps Review Gateway: FastAPI + SQLite + Jinja2 review gate for synthetic Korean
+  business documents.
+
+  Hard constraints:
+  - All documents are synthetic. No real personal or customer data.
+  - Tests, evaluation, and the default app path make no external LLM/network calls.
+  - Invariants: no auto-approval; HOLD -> APPROVED is forbidden; any blocking issue
+    means HOLD; every extracted value needs a verified source span; audit_events and
+    field_corrections are append-only.
+  - fixtures/evaluation and fixtures/evaluation_layout2 are generated only by
+    tools/generate_dataset.py and are read-only during tests and evaluation.
+
+  Write artifacts in Korean. Keep identifiers such as HOLD, APPROVED, rule_id, and
+  API paths unchanged.
+
+  Verification commands:
+  - python -m pytest -q
+  - python tools/generate_dataset.py --check
+  - python -m app.evaluate --dataset fixtures/evaluation --report artifacts/evaluation_report.json
+  - python -m app.evaluate --dataset fixtures/evaluation_layout2 --report artifacts/evaluation_report_evaluation_layout2.json
+
+rules:
+  specs:
+    - Requirements describe externally observable behavior; keep SHALL/MUST wording.
+    - Every scenario uses WHEN/THEN and maps to a pytest regression test recorded in
+      docs/reviews/phase-17l.md before the change is archived.
+    - Keep each requirement description at or under 500 characters.
+  tasks:
+    - Each task states how its completion is verified.
+    - Update documented test counts, handoff state, and contract docs in the same
+      change that modifies the behavior or the test suite.
+    - Never change evaluation fixtures or baseline metrics for this change.

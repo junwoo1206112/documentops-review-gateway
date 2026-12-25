@@ -43,6 +43,17 @@ CSP = (
     "frame-ancestors 'none'"
 )
 
+SECURITY_HEADERS = {
+    "Content-Security-Policy": CSP,
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "X-Frame-Options": "DENY",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "X-Robots-Tag": "noindex, nofollow",
+}
+
+UPLOAD_OVERHEAD_BYTES = 64 * 1024
+
 
 class _BodyTooLarge(Exception):
     pass
@@ -66,7 +77,7 @@ class BodySizeLimitMiddleware:
             try:
                 length = int(raw_length)
             except ValueError:
-                length = 0
+                length = -1
             if length > self.max_bytes:
                 await self._reject(send)
                 return
@@ -105,14 +116,19 @@ class BodySizeLimitMiddleware:
             },
             ensure_ascii=False,
         ).encode("utf-8")
+        headers = [
+            (b"content-type", b"application/json; charset=utf-8"),
+            (b"content-length", str(len(body)).encode("ascii")),
+            *(
+                (key.encode("latin-1"), value.encode("latin-1"))
+                for key, value in SECURITY_HEADERS.items()
+            ),
+        ]
         await send(
             {
                 "type": "http.response.start",
                 "status": 413,
-                "headers": [
-                    (b"content-type", b"application/json; charset=utf-8"),
-                    (b"content-length", str(len(body)).encode("ascii")),
-                ],
+                "headers": headers,
             }
         )
         await send({"type": "http.response.body", "body": body})
@@ -130,7 +146,11 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         if self.trust_proxy_headers:
             forwarded = request.headers.get("x-forwarded-for")
             if forwarded:
-                return next((hop.strip() for hop in forwarded.split(",") if hop.strip()), "unknown")
+                hops = [hop.strip() for hop in forwarded.split(",") if hop.strip()]
+                if hops:
+                    # A trusted proxy appends the peer it saw, so the rightmost hop is the
+                    # value the client cannot choose when the chain is well formed.
+                    return hops[-1]
         return request.client.host if request.client else "unknown"
 
     def _prune_expired_buckets(self, now: float) -> None:
@@ -150,8 +170,14 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             if not bucket:
                 self._hits.pop(key, None)
 
+    @staticmethod
+    def _is_limited(request: Request) -> bool:
+        if request.url.path.startswith("/api"):
+            return True
+        return request.method not in {"GET", "HEAD", "OPTIONS"}
+
     async def dispatch(self, request: Request, call_next):
-        if self.limit <= 0 or not request.url.path.startswith("/api"):
+        if self.limit <= 0 or not self._is_limited(request):
             return await call_next(request)
         client = self._client_key(request)
         now = time.monotonic()
@@ -164,7 +190,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 retry_after = max(1, int(60 - (now - bucket[0])))
                 return JSONResponse(
                     status_code=429,
-                    headers={"Retry-After": str(retry_after)},
+                    headers={"Retry-After": str(retry_after), **SECURITY_HEADERS},
                     content={
                         "error": {
                             "code": "E_RATE_LIMITED",
@@ -180,14 +206,8 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         response = await call_next(request)
-        response.headers.setdefault("Content-Security-Policy", CSP)
-        response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        response.headers.setdefault("Referrer-Policy", "no-referrer")
-        response.headers.setdefault("X-Frame-Options", "DENY")
-        response.headers.setdefault(
-            "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
-        )
-        response.headers.setdefault("X-Robots-Tag", "noindex, nofollow")
+        for key, value in SECURITY_HEADERS.items():
+            response.headers.setdefault(key, value)
         if request.url.path.startswith(("/api", "/documents")):
             response.headers.setdefault("Cache-Control", "no-store")
         return response
@@ -264,7 +284,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(PublicDemoReadOnlyMiddleware)
-    app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_upload_bytes)
+    app.add_middleware(
+        BodySizeLimitMiddleware,
+        max_bytes=settings.max_upload_bytes + UPLOAD_OVERHEAD_BYTES,
+    )
     app.add_middleware(
         RateLimitMiddleware,
         limit_per_minute=settings.rate_limit_per_minute,

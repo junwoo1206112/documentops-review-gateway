@@ -10,7 +10,7 @@ from markupsafe import Markup, escape
 
 from app.domain.fields import FIELD_KEYS, FIELD_LABELS
 from app.domain.statuses import STATUS_LABELS
-from app.errors import AppError
+from app.errors import AppError, UnprocessableError
 from app.services.reports import load_reports
 
 router = APIRouter()
@@ -34,6 +34,19 @@ MONEY_PATHS = {"supply_amount", "vat", "total"}
 
 def _templates(request: Request):
     return request.app.state.templates
+
+
+def _optional_int(raw: str, label: str, *, minimum: int | None = None) -> int | None:
+    text = (raw or "").strip()
+    if not text:
+        return None
+    try:
+        value = int(text)
+    except ValueError as exc:
+        raise UnprocessableError(f"{label}은(는) 정수여야 합니다.") from exc
+    if minimum is not None and value < minimum:
+        raise UnprocessableError(f"{label}은(는) {minimum} 이상이어야 합니다.")
+    return value
 
 
 def setup_filters(templates) -> None:
@@ -196,13 +209,16 @@ def submit_decision(
     decision: str = Form(...),
     reviewer_alias: str = Form(""),
     reason: str = Form(""),
+    expected_revision: str = Form(""),
 ) -> HTMLResponse:
     try:
+        revision = _optional_int(expected_revision, "expected_revision", minimum=0)
         request.app.state.service.decide(
             document_id,
             decision=decision,
             reviewer_alias=reviewer_alias,
             reason=reason,
+            expected_revision=revision,
         )
     except AppError as exc:
         detail = request.app.state.service.get(document_id)
@@ -216,9 +232,14 @@ def submit_decision(
 
 
 @router.post("/documents/{document_id}/revalidate", response_class=HTMLResponse)
-def submit_revalidate(request: Request, document_id: str) -> HTMLResponse:
+def submit_revalidate(
+    request: Request,
+    document_id: str,
+    expected_revision: str = Form(""),
+) -> HTMLResponse:
     try:
-        request.app.state.service.revalidate(document_id)
+        revision = _optional_int(expected_revision, "expected_revision", minimum=0)
+        request.app.state.service.revalidate(document_id, expected_revision=revision)
     except AppError as exc:
         detail = request.app.state.service.get(document_id)
         return _templates(request).TemplateResponse(
@@ -237,17 +258,26 @@ def submit_correction(
     path: str = Form(...),
     value: str = Form(""),
     excerpt: str = Form(""),
+    char_start: str = Form(""),
+    char_end: str = Form(""),
     row_anchor: str = Form(""),
     reviewer_alias: str = Form(""),
     reason: str = Form(""),
+    expected_revision: str = Form(""),
 ) -> HTMLResponse:
     try:
+        revision = _optional_int(expected_revision, "expected_revision", minimum=0)
+        start = _optional_int(char_start, "char_start", minimum=0)
+        end = _optional_int(char_end, "char_end", minimum=0)
         request.app.state.service.record_correction(
             document_id,
             path=path,
             value=value,
             excerpt=excerpt or None,
+            char_start=start,
+            char_end=end,
             row_anchor=row_anchor or None,
+            expected_revision=revision,
             reviewer_alias=reviewer_alias,
             reason=reason,
         )
@@ -271,7 +301,6 @@ def evaluation(request: Request) -> HTMLResponse:
         "evaluation.html",
         {
             "reports": reports,
-            "artifacts_dir": str(settings.artifacts_dir),
             "default_dataset": settings.evaluation_dir.name,
         },
     )
