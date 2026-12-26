@@ -40,7 +40,7 @@
 
 | 항목 | 확인한 결과 | 직접 확인 |
 |---|---|---|
-| 회귀 테스트 | 로컬 211개 테스트 통과(2026-12-26 기준). 원격 CI는 이전 커밋 기준 | [CI 워크플로](https://github.com/junwoo1206112/documentops-review-gateway/actions/workflows/ci.yml) |
+| 회귀 테스트 | 로컬 212개 테스트 통과(2026-12-26 기준). 원격 CI는 이전 커밋 기준 | [CI 워크플로](https://github.com/junwoo1206112/documentops-review-gateway/actions/workflows/ci.yml) |
 | 레이아웃 평가 | 각 36/36 문서 일치, 규칙 일치 36/36 | [평가 화면](https://documentops-review-gateway-demo.onrender.com/evaluation) |
 | HOLD 안전성 | HOLD 재현 19/19, 오보류 0/17 | [평가 정의](../evaluation.md) |
 | 근거 검사 | 410/412 verified; 부족 2건은 의도된 파생 총액 | [평가 정의](../evaluation.md) |
@@ -72,6 +72,7 @@ append-only 감사 이력에 남습니다. 두 가지 텍스트 레이아웃을 
 ## 더 읽을 자료
 
 - [README](../../README.md) — 실행 방법, 공개 데모, API, 범위
+- [LLM 인수인계](../LLM_HANDOFF.md) — 다음 LLM·다음 세션용 현재 상태와 워크플로 진입점
 - [평가 문서](../evaluation.md) — 지표 분모·한계·리포트 스키마
 - [보안 정책](../security.md) — 합성 데이터·읽기 전용 공개 데모 정책
 - [인수 자료](../../HANDOFF.md) — 재현 명령, 계약, 상태

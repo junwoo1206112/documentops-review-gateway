@@ -27,7 +27,7 @@ rules:
   specs:
     - Requirements describe externally observable behavior; keep SHALL/MUST wording.
     - Every scenario uses WHEN/THEN and maps to a pytest regression test recorded in
-      docs/reviews/phase-17l.md before the change is archived.
+      the active change's `docs/reviews/phase-<current>.md` before the change is archived.
     - Keep each requirement description at or under 500 characters.
   tasks:
     - Each task states how its completion is verified.

@@ -2,15 +2,15 @@
 
 - 날짜: 2026-12-26
 - 주제: DocumentOps Review Gateway의 수정 이후 검토 일관성·감사 가시성·동시성·업로드 한도 하드닝
-- 모드: **Path B (MCP 없음)**. `C:\AI\ouroboros\skills\interview\SKILL.md`의 Path B 절차와
-  `socratic-interviewer.md` 역할을 따랐다. `ouroboros_interview` MCP 도구는 이 환경에 없었다.
+- 모드: **Path B (MCP 없음)**. 외부 Ouroboros `interview` 스킬의 Path B 절차와
+  `socratic-interviewer` 역할을 방법론으로 참고했다(저장소 밖 경로는 기록하지 않는다). `ouroboros_interview` MCP 도구는 이 환경에 없었다.
 - 응답 주체: 사용자는 "전문가 A·B·C 교차 검증으로 권장 구현을 진행"하도록 위임했다.
   아래 결정은 사람의 실시간 답변을 꾸며 낸 것이 아니라, 코드에서 확인한 사실(`[from-code]`)과
   위임 범위 안의 전문가 패널 판단을 구분해 기록한 것이다.
 
 ## 초기 컨텍스트
 
-사용자 요청: `C:\AI\llm-evidence-answer-lab`의 OpenSpec 설계 방식과 `Q00/ouroboros`,
+사용자 요청: `llm-evidence-answer-lab`의 OpenSpec 설계 방식과 `Q00/ouroboros`,
 `Fission-AI/OpenSpec`을 참고해 현재 저장소의 품질을 높이고, 전문가 A·B·C 교차 검증에서
 발견한 문제·개선점을 실시간으로 반영해 권장 구현을 진행한다.
 

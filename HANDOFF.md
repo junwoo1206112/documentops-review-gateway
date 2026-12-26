@@ -2,8 +2,9 @@
 
 - 작성일: 2026-11-27
 - 대상: 다음 인수자(사람)와 다음 LLM 세션
-- 현재 브랜치 상태: Phase 0~17-L 완료(13 사람 검증 포함); Render 데모 2026-11-27 health 200 확인, OCR은 현 릴리스 미도입(텍스트 전용 유지), 실제 LLM·운영화 Gate 대기
-- OpenSpec: `openspec/specs/review-gate/spec.md`·`openspec/specs/document-upload/spec.md` 기준선과 아카이브 변경 `openspec/changes/archive/2026-12-26-harden-review-consistency/`가 있으며, Ouroboros 인터뷰·A/B/C 검토는 `docs/interviews/2026-12-26-review-consistency.md`, `docs/reviews/phase-17l.md`에 있다.
+- 현재 스냅샷(2026-12-26): Phase 0~17-M 완료(17-L·17-M은 로컬 검증만, push·원격 CI·Render 재검증 없음). Render 데모 2026-11-27 health 200 확인 기록은 역사 스냅샷이며 현재 HEAD 검증이 아니다. OCR은 현 릴리스 미도입(텍스트 전용 유지), 실제 LLM·운영화 Gate 대기
+- 다음 LLM 진입점: **[docs/LLM_HANDOFF.md](docs/LLM_HANDOFF.md)** → `AGENTS.md` → 이 문서. 반복 절차는 `.agents/skills/abc-spec-change/SKILL.md`.
+- OpenSpec: `openspec/specs/review-gate/spec.md`·`openspec/specs/document-upload/spec.md` 기준선과 아카이브 변경 `openspec/changes/archive/2026-12-26-harden-review-consistency/`, `openspec/changes/archive/2026-12-26-add-llm-handoff-workflow/`가 있으며, Ouroboros 인터뷰·A/B/C 검토는 `docs/interviews/`, `docs/reviews/phase-17l.md`, `docs/reviews/phase-17m.md`에 있다.
 - 최신 커밋: `git log --oneline`으로 확인한다. 커밋 해시는 이동하므로 이 문서에 고정하지 않는다.
 
 이 문서 하나로 **무엇을 만들었고, 무엇이 검증됐고, 무엇이 남았고, 어떻게 이어서 하는지**를
@@ -19,7 +20,7 @@
 | 핵심 주장 | "AI가 답한다"가 아니라 **근거 없는 값은 승인 불가, blocking 오류는 HOLD, 판정은 사람만** |
 | 스택 | Python 3.12, FastAPI, SQLite, Jinja2 서버 렌더링, pytest, Docker, GitHub Actions |
 | 실행 | `uvicorn app.asgi:app` (주의: `app.main:app` 아님) |
-| 테스트 | **211 passed** (2026-12-26, Python 3.12.10, Windows 11) |
+| 테스트 | **212 passed** (2026-12-26, Python 3.12.10, Windows 11) |
 | 평가 | 공백 표·파이프 표 독립 36건씩: 문서 EM 36/36, HOLD 재현 19/19, 오보류 0/17, 규칙 일치 36/36, 근거 410/412 |
 | Docker | `docker compose up --build` → `healthy`, 데모 4건 처리, 컨테이너 내 평가 동일 |
 | 원격 CI | `main`의 첫 `ci` 성공. README 배지는 실제 실행으로 연결됨 |
@@ -86,6 +87,7 @@ python -m app.evaluate --dataset fixtures/evaluation
 | 17-J | 인수 문서 수치·리포트 경로 자동 가드, 데모 검증 시점 통일 | `test(phase17j): …` | 181 passed, 가드 2개 |
 | 17-K | health가 SQLite 읽기까지 확인, DB 실패 503, 내부 정보 비노출 | `fix(phase17k): …` | 182 passed, health 200/503 |
 | 17-L | 수정 후 유효 값 일관성, revision 동시성, 수정 이력 상시 표시, 업로드/본문 한도 분리, 문서 드리프트·OpenSpec | `feat(phase17l): …` | 211 passed, `tests/test_consistency.py` 24개, OpenSpec strict 통과 |
+| 17-M | 다음 LLM용 `docs/LLM_HANDOFF.md`, 반복 워크플로 스킬, 문서 가드, 문서 전용 OpenSpec 아카이브 | `docs(phase17m): …` | 212 passed, `docs/reviews/phase-17m.md`, 링크·드리프트 가드 |
 
 ### 기준선 수치 (재현 가능)
 
@@ -138,7 +140,7 @@ pip install -e ".[dev]"
 python -m pytest -q
 ```
 
-기대 결과: `211 passed`.
+기대 결과: `212 passed`.
 
 > `uv`와 Node.js는 필요 없다. UI는 Jinja2 서버 렌더링이다(ADR 0002).
 > Python은 3.12 이상이어야 한다.
@@ -225,8 +227,10 @@ app/
 │  └─ pages.py               HTML 6경로, 원문 하이라이트(escape 후 mark)
 ├─ templates/                base/index/detail/evaluation.html
 ├─ static/style.css          다크 테마, 상태 배지, 반응형
-tests/                       15개 파일, 211 tests (신규 test_consistency.py 포함)
-openspec/                    기준선 스펙 + harden-review-consistency 변경 명세
+tests/                       15개 파일, 212 tests (test_consistency.py 포함)
+docs/LLM_HANDOFF.md          다음 LLM 세션용 단일 진입점(상태·검증·갱신 체크리스트)
+.agents/skills/abc-spec-change/SKILL.md  OpenSpec + 인터뷰 + A/B/C 반복 워크플로 스킬
+openspec/                    기준선 스펙 2개 + 아카이브된 변경 명세 2개
 tools/generate_dataset.py    합성 데이터·정답·manifest·vendors 생성기 (--check)
 scripts/seed_demo.py         데모 4건 HTTP 업로드
 fixtures/                    vendors.json, demo 4건, evaluation 36건+정답+manifest
@@ -381,14 +385,14 @@ POST /api/documents/{id}/revalidate
 
 ## 8. 다음 LLM 세션 재개 체크리스트
 
-1. 이 파일과 `README.md`, `docs/ROADMAP_PHASES.md`, `docs/schema.md`, `docs/rules.md`, `docs/evaluation.md`를 읽는다.
+1. `docs/LLM_HANDOFF.md`와 `AGENTS.md`, 이 파일, `README.md`, `docs/ROADMAP_PHASES.md`, `docs/schema.md`, `docs/rules.md`, `docs/evaluation.md`, `openspec/specs/`를 읽는다. 다음 변경은 `.agents/skills/abc-spec-change/SKILL.md` 순서를 따른다.
 2. 3절의 검증 블록을 그대로 실행한다. **하나라도 실패하면 기능 추가를 시작하지 않는다.**
 3. `git status`가 깨끗한지 확인한다. 사용자 변경이 있으면 덮어쓰지 않는다.
 4. `docs/decisions/pending.md`를 읽고, 요청이 보류 결정을 건드리는지 확인한다.
 5. [Phase 로드맵](docs/ROADMAP_PHASES.md)의 Gate를 확인한다. P2 항목은 사용자 결정 없이 시작하지 않는다.
-6. 계약을 바꾸면 5절 절차를 지키고, `docs/reviews/phase-N.md`에 A·B·C 검토를 남긴다. Phase 6의 운영 개선과 환경 제한은 `docs/reviews/phase-6.md`에 있다.
-7. 완료 시 `HANDOFF.md` 6절 상태, README 상태/수치, 이 문서의 "최신 커밋" 설명을 갱신한다.
-8. 커밋 단위는 페이즈/의미 단위로 유지한다: `feat(phaseN): …`, `docs(handoff): …`.
+6. 계약을 바꾸면 5절 절차를 지키고, `docs/reviews/phase-N.md`에 A·B·C 검토를 남긴다(검토 서브에이전트는 읽기 전용, 사용자·Gate 승인을 꾸며 내지 않는다). Phase 6의 운영 개선과 환경 제한은 `docs/reviews/phase-6.md`에 있다.
+7. 완료 시 `docs/LLM_HANDOFF.md`, `handoff.seed.yaml`, `AGENTS.md`, 테스트 수 가드 6개 문서, README 상태/수치, 이 문서의 스냅샷을 갱신한다.
+8. 커밋 단위는 페이즈/의미 단위로 유지한다: `feat(phaseN): …`, `docs(phase17m): …`. 사용자가 요청하지 않으면 push하지 않고, 원격 CI/Render 검증을 주장하지 않는다.
 
 ### 인수 완료 판정 (Definition of Done)
 
@@ -397,7 +401,7 @@ POST /api/documents/{id}/revalidate
 - [ ] `app.evaluate` exit 0, 기준선 수치 재현
 - [ ] `uvicorn app.asgi:app` + `scripts/seed_demo.py`로 5장면 재현
 - [ ] `docker compose up --build` 후 healthy
-- [ ] `phase-0.md`~`phase-15.md`, `phase-17.md`, `phase-17i.md`, `phase-17j.md`, `phase-17k.md`, `phase-17l.md` 리뷰 존재(phase-16은 Gate 대기)
+- [ ] `phase-0.md`~`phase-15.md`, `phase-17.md`, `phase-17i.md`, `phase-17j.md`, `phase-17k.md`, `phase-17l.md`, `phase-17m.md` 리뷰 존재(phase-16은 Gate 대기)
 - [ ] 실제 개인정보·실제 문서가 저장소에 없음
 - [ ] README의 주장이 테스트/실행 증거보다 강하지 않음
 
@@ -428,6 +432,7 @@ POST /api/documents/{id}/revalidate
 | `test(phase17j)` | 인수 문서 수치·리포트 파일명 자동 가드 |
 | `fix(phase17k)` | health DB readiness와 503 계약 |
 | `feat(phase17l)` | 유효 값 일관성, revision 동시성, 이력 상시 표시, 업로드 한도 분리, OpenSpec 도입 |
+| `docs(phase17m)` | LLM 인수인계·반복 워크플로 스킬·문서 가드, 문서 전용 OpenSpec 아카이브 |
 | `docs(handoff)` | 인수인계 문서와 `handoff.seed.yaml` |
 
 각 페이즈의 발견·수정 이유는 `docs/reviews/`의 해당 `phase-*.md`에 있다.
