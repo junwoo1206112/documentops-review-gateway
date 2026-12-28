@@ -12,11 +12,12 @@
 
 | 위협 | 대응 |
 |---|---|
-| 악성 파일 업로드 | `.txt`만 허용, UTF-8 디코딩 실패 시 415, 크기 제한(Content-Length + 스트림 카운트) |
-| 저장형 XSS | Jinja2 자동 이스케이프, 원문을 HTML로 렌더링하지 않음, CSP `script-src 'self'` |
+| 악성 파일 업로드 | `.txt`만 허용, UTF-8 디코딩 실패 시 415, 파일 바이트는 `MAX_UPLOAD_BYTES`로 제한. HTTP 본문은 `MAX_UPLOAD_BYTES + 64 KiB` 상한으로 Content-Length와 스트림 카운트를 모두 검사하고, 파일 크기는 라우트·`ingest_bytes`에서 다시 검사한다 |
+| 저장형 XSS | Jinja2 자동 이스케이프, 원문을 HTML로 렌더링하지 않음, CSP `default-src 'none'`(스크립트 허용 안 함) |
 | 감사 이력 변조 | 애플리케이션에 UPDATE/DELETE 경로 없음 + SQLite 트리거가 UPDATE/DELETE를 차단(append-only) |
+| 동시 수정 덮어쓰기 | 문서 쓰기(수정·재검증·판정)는 `status`+`revision` 조건부 UPDATE로 실행하고, 오래된 요청은 409 `E_CONFLICT`로 롤백한다 |
 | 자동 승인 오용 | 승인·반려 API가 사람 별칭·사유를 요구, 상태 전이표로 `HOLD → APPROVED` 차단 |
-| 요청 폭주 | `/api` 경로 분당 제한(기본 120), 초과 시 429 + `Retry-After` |
+| 요청 폭주 | `/api`와 상태 변경 HTML 경로에 분당 요청 제한(기본 120), 초과 시 429 + `Retry-After`. `TRUST_PROXY_HEADERS=true`는 체인의 마지막 `X-Forwarded-For` 홉을 사용한다 |
 | 인증 없는 폼·API의 무단 호출/CSRF | `PUBLIC_DEMO_READ_ONLY=true` 공개 모드는 모든 상태 변경 HTTP 메서드를 403으로 차단한다. 상호작용형 공개 배포는 세션+CSRF/권한(P-006) 후에만 허용한다 |
 | 비밀정보 노출 | 오류 응답에 스택·경로를 넣지 않음, 500은 일반 메시지만 |
 
@@ -36,8 +37,8 @@
 ## 5. 배포·검증
 
 - 컨테이너는 `appuser`(uid 10001) 비루트 사용자로 실행하고, `/app/data`만 쓰기 가능하게 둔다.
-- `HEALTHCHECK`가 `/api/health`를 호출한다. 이 엔드포인트는 SQLite에 `SELECT 1`을 실행하므로
-  DB 파일 손상·권한 문제가 있으면 503을 반환하고, `docker compose ps`에서 unhealthy로 보인다.
+- `HEALTHCHECK`가 `/api/health`를 호출한다. 이 엔드포인트는 SQLite에 `SELECT id, status FROM documents LIMIT 1`을 실행하므로
+  DB 파일 손상·권한·스키마 문제가 있으면 503을 반환하고, `docker compose ps`에서 unhealthy로 보인다.
   실패 본문에는 내부 경로·예외 문자열을 넣지 않는다.
 - `.dockerignore`가 `.env`, `docs/`, `tests/`, 로컬 DB·아티팩트를 이미지에서 제외한다.
 - 외부 LLM API·비밀키·실제 문서는 이미지와 CI 어디에도 넣지 않는다.

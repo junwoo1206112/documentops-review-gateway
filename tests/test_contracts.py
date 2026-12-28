@@ -86,6 +86,18 @@ def test_required_fields_are_known() -> None:
     assert set(fields.REQUIRED_FIELDS) <= known
 
 
+def test_schema_documents_revision_and_effective_item_contracts() -> None:
+    for token in (
+        "`revision`",
+        "expected_revision",
+        "effective_items",
+        "row_anchor",
+        "E_CONFLICT",
+        "UPLOAD",
+    ):
+        assert token.lower() in SCHEMA.lower(), f"docs/schema.md에 {token} 계약이 없습니다"
+
+
 def test_evaluation_metrics_are_documented() -> None:
     for metric in (
         "field_exact_match",

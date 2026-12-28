@@ -17,7 +17,7 @@
 | 파일 형식 | UTF-8 텍스트(`.txt`)만. PDF·이미지·스캔은 MVP 제외 |
 | 인코딩 | UTF-8 (BOM 허용, 저장 시 제거) |
 | 줄바꿈 | LF 또는 CRLF 허용, 내부에서는 LF로 정규화하지 않고 원문 그대로 보존 |
-| 최대 크기 | 512 KiB (`MAX_UPLOAD_BYTES`) |
+| 최대 크기 | 512 KiB (`MAX_UPLOAD_BYTES`). 파일 실제 바이트 기준이며, HTTP 요청 본문 상한은 `max_upload_bytes + 64 KiB`(멀티파트 오버헤드 여유)다 |
 | 페이지 | MVP는 모든 문서를 `page=1`로 취급한다 |
 | 원문 보존 | 업로드 원문은 수정하지 않고 `raw_text`로 저장한다. span은 이 원문 기준 문자 오프셋이다 |
 | 오프셋 단위 | Python 문자열 인덱스(유니코드 코드 포인트). 바이트 오프셋이 아니다 |
@@ -129,7 +129,7 @@
 
 | 테이블 | 핵심 컬럼 | 규칙 |
 |---|---|---|
-| `documents` | `id`, `sha256`, `filename`, `raw_text`, `size_bytes`, `source_kind`, `status`, `extractor_version`, `ruleset_version`, `duplicate_of`, `received_at` | `raw_text`는 수정하지 않는다 |
+| `documents` | `id`, `sha256`, `filename`, `raw_text`, `size_bytes`, `source_kind`, `status`, `doc_no`, `duplicate_of`, `extractor_version`, `ruleset_version`, `received_at`, `revision` | `raw_text`는 수정하지 않는다. `doc_no`는 유효 문서번호로 동기화하며, 읽기·중복 판정은 최신 `doc_no` 수정을 우선한다. `revision`은 쓰기 성공마다 1 증가하는 낙관적 동시성 토큰(초기값 0)이다 |
 | `extracted_fields` | `document_id`, `path`, `value_text`, `value_json`, `page`, `char_start`, `char_end`, `evidence_excerpt`, `evidence_status`, `confidence` | `path`는 `vendor`, `items[0].qty` 형식. 정규화 값은 JSON으로 타입 보존. **수정으로 덮어쓰지 않는다** |
 | `field_corrections` | `document_id`, `path`, `from_value_json`, `to_value_json`, `evidence_excerpt`, `page`, `char_start`, `char_end`, `row_anchor`, `reviewer_alias`, `reason`, `created_at` | **append-only**. 품목 수정은 `row_anchor`로 원본 행을 함께 고정 |
 | `validation_issues` | `document_id`, `rule_id`, `severity`, `path`, `message`, `status`, `created_at` | `status`는 `open`/`resolved` |
@@ -139,6 +139,9 @@
 - `audit_events.event_type`: `DOCUMENT_INGESTED`, `VALIDATION_COMPLETED`, `REVALIDATED`, `DECISION_RECORDED`, `CORRECTION_RECORDED`.
 - 감사 이벤트는 시간순(`event_id` 오름차순)으로만 노출한다.
 - 인덱스: `documents(status)`, `documents(sha256)`, `documents(doc_no)`, `extracted_fields(document_id)`, `field_corrections(document_id, id)`, `validation_issues(document_id, status)`, `audit_events(document_id, event_id)`.
+- `documents.revision`이 없는 기존 DB는 앱 시작 시 `initialize()`가 데이터를 보존한 채 컬럼을 추가한다(기본값 0).
+- 문서 쓰기(수정·재검증·판정)는 `UPDATE ... WHERE id AND status AND revision` 조건과 `revision = revision + 1`을 같은 트랜잭션에서 실행한다. 조건이 맞지 않으면 409 `E_CONFLICT`이고 수정 이력·이슈·판정·감사 행을 남기지 않는다.
+- `GET /api/documents`의 `vendor`·`total`·`doc_no`는 최신 수정을 반영한 유효 값이다(`total`은 천 단위 쉼표 표시 문자열).
 
 ## 5. API 계약
 
@@ -155,9 +158,9 @@
 | POST | `/api/documents` | 201 문서 상세 | 413 크기 초과, 415 형식·인코딩, 422 필수 파트 누락 또는 문서 레이아웃 해석 불가 |
 | GET | `/api/documents` | 200 `{items, total}` (`status`, `limit`, `offset` 쿼리) | 422 잘못된 쿼리 |
 | GET | `/api/documents/{id}` | 200 문서 상세 | 404 |
-| POST | `/api/documents/{id}/revalidate` | 200 문서 상세 | 404, 409 종료 상태 |
-| POST | `/api/documents/{id}/corrections` | 201 문서 상세 | 404, 409 종료 상태, 422 필드·근거·값 위반 |
-| POST | `/api/documents/{id}/decision` | 200 문서 상세 | 404, 409 허용되지 않은 전이, 422 사유·별칭 누락 |
+| POST | `/api/documents/{id}/revalidate` | 200 문서 상세 | 404, 409 종료 상태 또는 오래된 `expected_revision` |
+| POST | `/api/documents/{id}/corrections` | 201 문서 상세 | 404, 409 종료 상태 또는 오래된 `expected_revision`, 422 필드·근거·값 위반 |
+| POST | `/api/documents/{id}/decision` | 200 문서 상세 | 404, 409 허용되지 않은 전이 또는 오래된 `expected_revision`, 422 사유·별칭 누락 |
 | GET | `/api/documents/{id}/audit` | 200 `{items}` | 404 |
 | GET | `/api/evaluation/latest` | 200 기본 데이터셋(`evaluation`) 리포트 | 404 리포트 없음 |
 | GET | `/api/evaluation/reports` | 200 `{items, total}` 레이아웃별 리포트 목록 | - |
@@ -182,7 +185,7 @@
     "id": "…", "filename": "DOC-0001.txt", "sha256": "…", "size_bytes": 512,
     "source_kind": "text", "status": "HOLD", "doc_no": "TX-2026-0001", "duplicate_of": null,
     "extractor_version": "deterministic-1.1.0", "ruleset_version": "rules-1.0.0",
-    "received_at": "2026-11-26T00:00:00+00:00"
+    "received_at": "2026-11-26T00:00:00+00:00", "revision": 0
   },
   "fields": [
     {"path": "vendor", "label": "거래처", "value": "가온상사", "value_text": "가온상사",
@@ -199,6 +202,10 @@
   "items": [
     {"ordinal": 0, "name": "산업용 볼트 M8", "qty": 120, "unit_price": 1500, "amount": 180000}
   ],
+  "effective_items": [
+    {"ordinal": 0, "name": "산업용 볼트 M8", "qty": 120, "unit_price": 1500, "amount": 180000,
+     "corrected_fields": [], "original": {}}
+  ],
   "issues": [
     {"rule_id": "LINE_TOTAL_MISMATCH", "severity": "blocking", "path": "total",
      "message": "금액 합계가 일치하지 않습니다: …", "status": "open"}
@@ -209,12 +216,13 @@
   ],
   "audit": [
     {"event_id": 1, "event_type": "DOCUMENT_INGESTED", "from_status": null,
-     "to_status": "HOLD", "actor": "system", "created_at": "…"}
+     "to_status": "HOLD", "actor": "system", "metadata": {}, "created_at": "…"}
   ],
   "corrections": [
     {"path": "vendor", "from_value": "가온상사(주)", "to_value": "가온상사",
      "evidence_excerpt": "가온상사", "page": 1, "char_start": 12, "char_end": 16,
-     "reviewer_alias": "reviewer-a", "reason": "원문 표기 대조", "created_at": "…"}
+     "row_anchor": null, "reviewer_alias": "reviewer-a", "reason": "원문 표기 대조",
+     "created_at": "…"}
   ],
   "raw_text": "…"
 }
@@ -223,6 +231,9 @@
 - `fields`는 **추출기가 낸 원본**이다. 사람 수정으로 덮어쓰지 않는다.
 - `effective_fields`는 수정을 반영한 유효 값이다. `corrected=true`면 `original_value`에 추출 원본이 있다.
   화면·검증·상태는 `effective_fields`를 따른다.
+- `effective_items`는 원본 `items`에 `corrected_fields`와 `original`(최초 추출값)을 더한 유효 품목이다.
+  같은 셀을 여러 번 수정해도 `original`은 최초 추출값을 유지한다.
+- `document.revision`은 낙관적 동시성 토큰이다. 쓰기 성공마다 1 증가하며 클라이언트는 `expected_revision`으로 제출할 수 있다.
 - `fields`는 `docs/schema.md`의 필드 순서, `items[]`는 `ordinal` 순서로 고정한다.
 - `issues`는 `(rule_id, path)` 오름차순으로 고정한다.
 - `raw_text`는 상세 응답에만 포함한다.
@@ -230,6 +241,7 @@
 ### 업로드 요청
 
 `multipart/form-data`, 파트 이름 `file`. Content-Type은 검사하지 않고 확장자·UTF-8 디코딩으로 판단한다.
+파일 크기는 실제 파일 바이트 수(`MAX_UPLOAD_BYTES`)로 검사한다. HTTP 요청 본문 상한은 멀티파트 오버헤드를 위한 고정 여유 64 KiB를 더한 값이며, 이를 넘는 본문은 413 `E_BODY_TOO_LARGE`로 조기 거부한다. 한도 이내 파일은 멀티파트 헤더 때문에 거부되지 않는다.
 
 ### 수정 요청
 
@@ -241,25 +253,34 @@
   "reviewer_alias": "reviewer-a",
   "reason": "원문 2행 표기와 대조",
   "char_start": null,
-  "char_end": null
+  "char_end": null,
+  "row_anchor": null,
+  "expected_revision": 0
 }
 ```
 
 - `path`는 스칼라 필드 6개와 기존 행의 `items[{ordinal}].name|qty|unit_price|amount`를 허용한다.
   품목 수정에는 셀 재인용 span과 그 span을 포함하는 유일한 `row_anchor`가 모두 필요하다.
+- `expected_revision`은 선택적 정수(0 이상)다. 생략해도 서버가 읽은 revision과 상태를 UPDATE 조건에 넣어 경합을 막는다. 값이 현재 revision과 다르면 409 `E_CONFLICT`다.
+- 문자열 길이 상한: `path` 64자, `value` 256자, `excerpt`/`row_anchor` 각 16,384자. 초과는 422 `E_VALIDATION`이다.
 - 행 추가·삭제·재정렬, 원문에 없는 품목, 자동 금액 보정은 허용하지 않는다.
-- `excerpt`는 원문에 **실제로 존재**해야 한다. 여러 번 나타나면 `char_start`/`char_end`를 함께 보내야 한다.
+- `excerpt`는 원문에 **실제로 존재**해야 한다. 여러 번 나타나면 `char_start`/`char_end`를 함께 보내야 한다. HTML 수정 폼도 같은 경우 문자 시작·끝을 선택 입력할 수 있다.
 - `excerpt`를 필드 규칙으로 정규화한 값이 `value`와 같아야 한다. 즉 **원문에 있는 값만** 수정할 수 있다.
   원문에 없는 `MISSING_REQUIRED` 값은 만들 수 없고, 원문을 고쳐 새 문서로 업로드해야 한다.
 - 수정 가능 상태는 `HOLD`와 `PENDING_REVIEW`다. 종료 상태는 409다.
 - 수정 후 즉시 재검증한다. `HOLD → APPROVED` 직접 전이는 여전히 금지이며, 승인은 별도 판정 요청으로만 가능하다.
 - 저장은 `field_corrections`(append-only)와 감사 이벤트 2건(`CORRECTION_RECORDED`, `REVALIDATED`)으로 남는다.
 - 기존 이슈는 `resolved`로 닫고 새 이슈를 추가한다. 과거 이슈를 삭제하지 않는다.
+- 문서번호(`doc_no`) 수정은 `documents.doc_no`를 유효 값으로 갱신하고, 이후 중복 판정의 기준이 된다.
+
+### 재검증 요청
+
+본문은 선택이며 `{"expected_revision": 0}`을 보낼 수 있다. 본문이 없으면 서버가 읽은 revision으로 경합을 막는다. 성공 시 같은 상태라도 `revision`이 1 증가한다.
 
 ### 판정 요청
 
 ```json
-{"decision": "APPROVE", "reviewer_alias": "reviewer-a", "reason": "원문 대조 완료"}
+{"decision": "APPROVE", "reviewer_alias": "reviewer-a", "reason": "원문 대조 완료", "expected_revision": 0}
 ```
 
 - `decision`은 `APPROVE` 또는 `REJECT`다.

@@ -1,6 +1,6 @@
 ﻿# 남은 구현 로드맵 — 인수자·LLM 공용
 
-최신화: 2026-11-27 (Phase 17-K 완료, Render 데모 재확인 완료, P-001 현 릴리스 미도입 결정)
+최신화: 2026-12-26 (Phase 17-K·17-L 완료, Phase 17-M LLM 인수인계·워크플로 완료. Render 데모 기록은 2026-11-27 확인 스냅샷이며 현재 HEAD 검증이 아니다. P-001 현 릴리스 미도입 결정)
 
 이 문서는 구현 순서를 **약속**하는 것이 아니라, 이미 검증된 안전 계약을 훼손하지 않으면서
 다음 인수자가 재개할 수 있게 만드는 권장 실행 경로다. P-001~P-006은 제품·운영 결정이므로,
@@ -11,8 +11,8 @@
 - 공개 증거: [Release v0.1.0-demo](https://github.com/junwoo1206112/documentops-review-gateway/releases/tag/v0.1.0-demo),
   WebM asset 5,850,941 bytes, SHA-256
   `841e5e92990b56fc2c1342d9738c7dfc0c8fe35b888b1aba24415f285ccbe664`.
-- 원격 검증: [CI run 45702069278](https://github.com/junwoo1206112/documentops-review-gateway/actions/runs/45702069278) 성공 (`7b2c1ba`).
-- 재현 기준선: 184 tests, 각 텍스트 레이아웃 36/36 문서 일치, HOLD 19/19, false HOLD 0/17, 규칙 36/36,
+- 원격 검증(역사 기록): [CI run 45897296626](https://github.com/junwoo1206112/documentops-review-gateway/actions/runs/45897296626) 성공(Phase 17-I 기준). Render 데모는 2026-11-27 `4341fb0`에서 확인했다. 이후 Phase 17-L/17-M은 push·원격 CI·Render 재검증을 수행하지 않았고 로컬 검증만 확인했다.
+- 재현 기준선: 212 tests, 각 텍스트 레이아웃 36/36 문서 일치, HOLD 19/19, false HOLD 0/17, 규칙 36/36,
   근거 410/412(의도된 파생 총액 2건).
 - 평가 증거: 레이아웃별 리포트 분리(`dataset_name`), `/evaluation` 두 표, CI artifact 2개.
 - 불변 계약: 자동 승인 없음, `HOLD → APPROVED` 직접 전이 금지, blocking이면 HOLD,
@@ -31,6 +31,8 @@
 | 17-I | 완료 | 레이아웃별 리포트 분리, CI·Docker 두 레이아웃 평가, 공개 시드 부분 복구 |
 | 17-J | 완료 | 인수 문서 테스트 수·리포트 경로 자동 가드 |
 | 17-K | 완료 | health DB readiness와 503 계약 |
+| 17-L | 완료 | 유효 값 일관성, revision 동시성, 수정 이력 상시 표시, 업로드/본문 한도 분리, OpenSpec 도입 (`docs/reviews/phase-17l.md`) |
+| 17-M | 완료 | 다음 LLM용 `docs/LLM_HANDOFF.md`, 반복 워크플로 스킬 `.agents/skills/abc-spec-change/SKILL.md`, 문서 가드, 문서 전용 OpenSpec 아카이브 (`docs/reviews/phase-17m.md`) |
 
 ### 아직 구현하면 안 되는 페이즈 — Gate 입력이 먼저다
 

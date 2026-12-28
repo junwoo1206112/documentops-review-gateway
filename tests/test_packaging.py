@@ -114,6 +114,29 @@ def test_p001_text_only_decision_is_consistent_across_handoff_docs() -> None:
         assert "텍스트 전용" in read(path), path
 
 
+def test_security_docs_match_actual_csp_and_readiness_query() -> None:
+    security = read("docs/security.md")
+    assert "default-src 'none'" in security
+    assert "script-src 'self'" not in security
+    assert "SELECT id, status FROM documents LIMIT 1" in security
+    assert "`SELECT 1`" not in security
+    assert "documents" in read("HANDOFF.md")
+    assert "SELECT 1" not in read("HANDOFF.md")
+
+
+def test_correction_scope_docs_match_item_cell_support() -> None:
+    rules = read("docs/rules.md")
+    adr = read("docs/adr/0003-human-correction.md")
+    pending = read("docs/decisions/pending.md")
+    assert "품목(`items[]`) 수정은 범위 밖" not in rules
+    assert "기존 품목 행의 단일 셀" in rules
+    assert "`row_anchor`" in rules
+    assert "스칼라 필드 6개만 지원한다" not in adr
+    assert "기존 품목 행의 단일 셀" in adr
+    assert "행 추가·삭제·재정렬" in adr
+    assert "기존 품목 행 단일 셀" in pending
+
+
 def test_readme_documents_runbook_and_limits() -> None:
     readme = read("README.md")
     for command in (
@@ -163,6 +186,7 @@ def test_artifacts_and_db_are_not_tracked_candidates() -> None:
     assert "artifacts/" in gitignore
     assert "data/*.db" in gitignore
     assert ".env" in gitignore
+    assert ".openspec-tmp/" in gitignore
 
 
 def test_documented_test_counts_match_collected_suite() -> None:
@@ -188,6 +212,8 @@ def test_documented_test_counts_match_collected_suite() -> None:
     assert f"{count} tests" in read("docs/ROADMAP_PHASES.md")
     assert f"`{count} passed`" in read("docs/NEXT_PHASES_HANDOFF.md")
     assert f"{count}개 테스트" in read("docs/reference/DOCUMENTOPS_PORTFOLIO_CASE_STUDY.md")
+    assert f"{count} tests" in read("AGENTS.md")
+    assert f"{count} passed" in read("docs/LLM_HANDOFF.md")
 
 
 def test_layout2_report_filename_is_consistent() -> None:
@@ -237,7 +263,128 @@ def test_phase_reviews_exist_for_every_phase() -> None:
         "phase-17i.md",
         "phase-17j.md",
         "phase-17k.md",
+        "phase-17l.md",
+        "phase-17m.md",
     ]
+
+
+def test_llm_handoff_and_workflow_skill_stay_current() -> None:
+    import yaml
+
+    seed = yaml.safe_load(read("handoff.seed.yaml"))
+    status = seed["status"]
+    tests_passed = seed["verified"]["tests_passed"]
+    handoff = read("docs/LLM_HANDOFF.md")
+    skill_path = ".agents/skills/abc-spec-change/SKILL.md"
+    skill = read(skill_path)
+
+    assert (PROJECT_ROOT / skill_path).is_file()
+    assert status in handoff
+    assert f"{tests_passed} passed" in handoff
+    assert "git log" in handoff
+    assert "기준일 스냅샷" in handoff
+
+    commands = (
+        "python -m pytest -q",
+        "python tools/generate_dataset.py --check",
+        "python -m app.evaluate --dataset fixtures/evaluation --report artifacts/evaluation_report.json",
+        "python -m app.evaluate --dataset fixtures/evaluation_layout2 --report artifacts/evaluation_report_evaluation_layout2.json",
+        "ruff format --check .",
+        "ruff check .",
+        "openspec validate --all --strict",
+    )
+    for command in commands:
+        assert command in handoff, f"LLM_HANDOFF.md missing command: {command}"
+        assert command in skill, f"workflow skill missing command: {command}"
+
+    for token in (
+        "자동 승인",
+        "HOLD",
+        "APPROVED",
+        "MISSING_EVIDENCE",
+        "append-only",
+        "effective_fields",
+        "effective_items",
+        "fixtures/evaluation_layout2",
+        "합성",
+        "P-001",
+        "P-002",
+        "P-004",
+        "P-005",
+        "P-006",
+        "OCR",
+        "Postgres",
+        "로컬 검증",
+        "원격",
+        "Render",
+        "push",
+    ):
+        assert token in handoff, f"LLM_HANDOFF.md missing token: {token}"
+
+    pointers = (
+        "HANDOFF.md",
+        "AGENTS.md",
+        "README.md",
+        "docs/ROADMAP_PHASES.md",
+        "docs/NEXT_PHASES_HANDOFF.md",
+        "docs/schema.md",
+        "docs/rules.md",
+        "docs/evaluation.md",
+        "docs/decisions/pending.md",
+        "docs/interviews/2026-12-26-llm-handoff.md",
+        "docs/reviews/phase-17m.md",
+        "handoff.seed.yaml",
+        "openspec/config.yaml",
+        "openspec/specs/review-gate/spec.md",
+        "openspec/specs/document-upload/spec.md",
+        "openspec/changes/archive/2026-12-26-add-llm-handoff-workflow/proposal.md",
+        ".agents/skills/openspec/SKILL.md",
+        skill_path,
+    )
+    for pointer in pointers:
+        assert pointer in handoff, f"LLM_HANDOFF.md missing pointer: {pointer}"
+        assert (PROJECT_ROOT / pointer).exists(), f"missing pointer target: {pointer}"
+
+    assert skill.startswith("---\n")
+    assert "name: abc-spec-change" in skill
+    assert "description:" in skill
+    for token in (
+        "OpenSpec",
+        "skip_specs",
+        "Ouroboros",
+        "Path B",
+        "모호성",
+        "Acceptance Guard",
+        "A/B/C",
+        "읽기 전용",
+        "사용자 결정",
+        "합성",
+        "P-006",
+        "docs/reviews/",
+        "openspec archive",
+        "push",
+    ):
+        assert token in skill, f"workflow skill missing token: {token}"
+
+    agents = read("AGENTS.md")
+    assert "docs/LLM_HANDOFF.md" in agents
+    assert skill_path in agents
+
+    new_docs = (
+        handoff,
+        skill,
+        read("docs/interviews/2026-12-26-llm-handoff.md"),
+        read("docs/reviews/phase-17m.md"),
+    )
+    for content in new_docs:
+        assert not re.search(r"(?<![A-Za-z])[A-Za-z]:[\\/]", content)
+        for leaked in ("/Users/", "/home/", "file://"):
+            assert leaked not in content
+        assert not re.search(r"sk-[A-Za-z0-9]{16,}", content)
+        assert not re.search(r"ghp_[A-Za-z0-9]{20,}", content)
+        assert "github_pat_" not in content
+        assert not re.search(r"AKIA[0-9A-Z]{16}", content)
+        assert "-----BEGIN" not in content or "PRIVATE KEY" not in content
 
 
 def test_handoff_document_covers_resume_and_backlog() -> None:
@@ -297,7 +444,8 @@ def test_handoff_seed_is_valid_and_tracks_state() -> None:
 
     data = yaml.safe_load(read("handoff.seed.yaml"))
     assert data["schema"] == "handoff-seed-1"
-    assert data["status"] == "phase-17k-health-readiness"
+    assert data["status"] == "phase-17m-llm-handoff"
+    skill_path = ".agents/skills/abc-spec-change/SKILL.md"
     assert data["versions"]["dataset"] == "synth-2026-11-26.3"
     assert data["verified"]["tests_passed"] >= 174
     assert data["verified"]["evaluation_reports"]["files"]["evaluation_layout2"].endswith(
@@ -311,7 +459,9 @@ def test_handoff_seed_is_valid_and_tracks_state() -> None:
     assert data["verified"]["ci_remote"]["run_url"].endswith("/45897296626")
 
     task_ids = {task["id"] for task in data["remaining"]}
-    assert {"R-001", "R-002", "R-003", "R-004", "R-005", "R-008"} <= task_ids
+    assert {"R-001", "R-002", "R-003", "R-004", "R-005", "R-008", "R-010"} <= task_ids
     assert data["do_not"]
-    assert data["resume"]["read_first"][0] == "HANDOFF.md"
+    assert data["resume"]["read_first"][0] == "docs/LLM_HANDOFF.md"
+    assert data["resume"]["llm_handoff"] == "docs/LLM_HANDOFF.md"
+    assert data["resume"]["workflow_skill"] == skill_path
     assert data["resume"]["phase_plan"] == "docs/ROADMAP_PHASES.md"

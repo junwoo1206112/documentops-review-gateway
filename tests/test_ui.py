@@ -139,7 +139,7 @@ def test_detail_page_has_accessible_raw_text_and_tables(client: TestClient, demo
     html = client.get(f"/documents/{created['document']['id']}").text
     assert 'aria-label="업로드 원문"' in html
     assert html.count('scope="col"') >= 10
-    assert "추출 필드와 원문 근거" in html
+    assert "유효 필드와 원문 근거" in html
     assert "append-only 감사 이력" in html
 
 

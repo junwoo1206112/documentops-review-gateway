@@ -8,8 +8,18 @@
 증명하려는 역량은 "AI가 답을 낸다"가 아니라,
 **AI 산출물을 실제 업무에 투입하기 전에 검증·보류·승인·추적하는 방법**입니다.
 
-**상태: Phase 0~12·14·14-I·15·17·17-I·17-J·17-K 완료** (계약 → 데이터 → 추출·검증 → 검토 UI/감사 → 평가 → Docker/CI → 운영·접근성 → 데모 공개 → 사람·품목 수정 → 두 번째 레이아웃 → LLM 계약 하네스 → 평가 증거 격리 → health readiness).
+**이 저장소의 고유 범위는 텍스트 문서의 필드·금액 규칙 검증입니다.** 추출은 결정론 텍스트 파서가 수행하고,
+승인·감사 흐름은 이 검증을 업무에 안전하게 투입하기 위한 구현 수단입니다. 근거 게이트·모의 실행 중심의
+Agent 프로젝트([Evidence-Gated Work Agent](https://github.com/junwoo1206112/Evidence-Gated-Work-Agent))와
+역할이 겹치지 않게, 지원·소개 자료에서는 이 프로젝트를 "텍스트 문서의 필드·금액 규칙 검증"으로 소개합니다.
+
+**상태: Phase 0~12·14·14-I·15·17·17-I·17-J·17-K·17-L·17-M 완료** (계약 → 데이터 → 추출·검증 → 검토 UI/감사 → 평가 → Docker/CI → 운영·접근성 → 데모 공개 → 사람·품목 수정 → 두 번째 레이아웃 → LLM 계약 하네스 → 평가 증거 격리 → health readiness → 검토 일관성·동시성·한도 하드닝 → LLM 인수인계·반복 워크플로).
 원격 CI·배지와 두 편의 시연 영상을 공개했고, Gate A 결정에 따라 **원문 재인용 필드 수정**을 추가했습니다.
+Phase 17-L에서는 수정 뒤 목록·중복 판정이 유효 값을 쓰도록 맞추고, `revision` 기반 동시성 제어와 수정 이력 상시 표시,
+업로드/요청 본문 한도 분리를 적용했으며 OpenSpec 기준선·변경 명세를 도입했습니다.
+Phase 17-M에서는 다음 LLM이 대화 이력 없이 이어서 작업할 수 있도록 [docs/LLM_HANDOFF.md](docs/LLM_HANDOFF.md)와
+저장소 로컬 워크플로 스킬 [.agents/skills/abc-spec-change/SKILL.md](.agents/skills/abc-spec-change/SKILL.md)를 추가하고
+문서·도구 전용 OpenSpec 변경을 아카이브했습니다(동작 계약·평가 기준선 불변, 원격 CI/Render 재검증 없음).
 레이아웃별 평가 리포트를 분리해 `/evaluation`에서 함께 확인할 수 있습니다. OCR은 현재 릴리스에서
 의도적으로 채택하지 않고 텍스트 전용으로 유지합니다. 실제 LLM·운영화는 별도 Gate이며,
 [결정 기록](docs/decisions/pending.md)에 근거를 남겼습니다.
@@ -57,7 +67,13 @@ python scripts/seed_demo.py     # 4건을 위 순서대로 접수 (서버 실행
   수정 반영 값(`effective_fields`)을 분리해 보존한다.
 - 범위: 스칼라 필드 6개와 기존 품목 행의 단일 셀(`name`·`qty`·`unit_price`·`amount`)이다.
   품목 행 추가·삭제·재정렬, 원문에 없는 값 생성, 자동 금액 보정은 재업로드가 필요한 비범위다.
-- 결정 근거: [ADR 0003](docs/adr/0003-human-correction.md)
+- 수정 이력은 승인·반려 뒤와 공개 읽기 전용 모드에서도 상세 화면에 계속 표시된다. 수정 폼만 허용 상태에서 보인다.
+- 목록의 거래처·총액·문서번호와 문서번호 기반 중복 판정은 최신 수정을 반영한 유효 값을 사용한다.
+- 문서 쓰기(수정·재검증·판정)는 `revision` 조건부 UPDATE로 실행해, 오래된 화면·동시 요청은 409 `E_CONFLICT`로
+  거부하고 어떤 변경도 남기지 않는다. HTML 폼은 `expected_revision`을 함께 보낸다.
+- 업로드 한도(`MAX_UPLOAD_BYTES`)는 파일 실제 바이트에 적용된다. HTTP 요청 본문 상한은 멀티파트 오버헤드
+  64 KiB 여유를 더한 값이며, HTML 쓰기 경로도 rate limit을 적용한다.
+- 결정 근거: [ADR 0003](docs/adr/0003-human-correction.md), [Phase 17-L 리뷰](docs/reviews/phase-17l.md), [OpenSpec 변경(아카이브)](openspec/changes/archive/2026-12-26-harden-review-consistency/proposal.md)
 
 ### 원문 근거와 보류 사유
 
@@ -124,7 +140,7 @@ python -m venv .venv
 # source .venv/bin/activate         # Linux/macOS
 pip install -e ".[dev]"
 
-python -m pytest -q                 # 184 passed (2026-12-14, Python 3.12.10)
+python -m pytest -q                 # 212 passed (2026-12-26, Python 3.12.10)
 python tools/generate_dataset.py --check
 python -m app.inspect fixtures/evaluation/DOC-0001.txt
 
@@ -198,14 +214,16 @@ asset SHA-256은 Release 화면에서 확인할 수 있습니다.
 | GET | `/api/health` | 상태·버전·DB readiness (실패 시 503) |
 | GET | `/api/meta` | 버전, 필드·규칙 카탈로그 |
 | POST | `/api/documents` | 업로드(`multipart/form-data`, `file`) → 201 |
-| GET | `/api/documents` | 목록(`status`, `limit`, `offset`) |
-| GET | `/api/documents/{id}` | 필드·이슈·판정·감사·원문 |
-| POST | `/api/documents/{id}/revalidate` | 규칙 재검증 |
-| POST | `/api/documents/{id}/decision` | `{decision, reviewer_alias, reason}` |
+| GET | `/api/documents` | 목록(`status`, `limit`, `offset`) — 거래처·총액·문서번호는 유효 값 |
+| GET | `/api/documents/{id}` | 필드·유효 필드·품목·이슈·판정·감사·원문·`revision` |
+| POST | `/api/documents/{id}/revalidate` | 규칙 재검증(선택 `expected_revision`) |
+| POST | `/api/documents/{id}/corrections` | 원문 재인용 필드 수정(선택 `expected_revision`) |
+| POST | `/api/documents/{id}/decision` | `{decision, reviewer_alias, reason, expected_revision?}` |
 | GET | `/api/documents/{id}/audit` | append-only 감사 이력 |
 | GET | `/api/evaluation/latest` | 최신 평가 리포트 |
 
 오류 본문은 항상 `{"error": {"code", "message", "details?"}}` 형식입니다.
+문서 쓰기는 `status`+`revision` 조건부 UPDATE로 실행되며, 오래된 revision·동시 수정은 409 `E_CONFLICT`입니다.
 OpenAPI는 `/api/openapi.json`에서 확인할 수 있습니다.
 
 ## 검증 규칙 (8개, 모두 blocking)
@@ -234,8 +252,10 @@ OpenAPI는 `/api/openapi.json`에서 확인할 수 있습니다.
 
 - 합성 문서 레이아웃은 공백 표와 파이프 표 2종뿐이다. 두 계약 밖의 헤더 순서나 표 형태는 추측하지 않고 422로 끝낸다.
 - 중복 판정은 접수 순서에 의존한다. 반려 후 재검증으로 상태가 바뀔 수 있다.
+- 동시에 같은 파일을 새로 업로드하는 경합은 접수 시점 스냅샷 기준이므로 둘 다 통과할 수 있다. `revision` 제어는 이미 존재하는 문서의 수정·재검증·판정에만 적용된다.
 - `reviewer_alias`는 인증 수단이 아니다. 승인은 "누가"가 아니라 "어떤 별칭이 어떤 사유로"만 남긴다.
 - SQLite 단일 파일·단일 프로세스 전제다. 다중 인스턴스는 [ADR 0002](docs/adr/0002-stack.md)에서 제외했다.
+- `revision` 409는 잠금이나 CSRF 방어가 아니다. 인증·권한·세션은 P-006 Gate다.
 
 ## 문서
 
@@ -246,10 +266,20 @@ OpenAPI는 `/api/openapi.json`에서 확인할 수 있습니다.
 | [docs/evaluation.md](docs/evaluation.md) | 데이터셋 분리, 지표 정의·분모, 리포트 스키마 |
 | [docs/security.md](docs/security.md) | 데이터 정책, 위협 모델, 배포 검증 |
 | [docs/decisions/pending.md](docs/decisions/pending.md) | 보류 결정 5건 + P-003 결정 완료 기록 |
+| [openspec/specs/review-gate/spec.md](openspec/specs/review-gate/spec.md) | OpenSpec 기준선 계약(근거·판정·수정·감사·평가) |
+| [OpenSpec 변경 명세(아카이브)](openspec/changes/archive/2026-12-26-harden-review-consistency/proposal.md) | Phase 17-L 제안·설계·델타 스펙·태스크. 델타는 `openspec/specs/`에 반영됨 |
+| [Ouroboros 인터뷰 기록](docs/interviews/2026-12-26-review-consistency.md) | 소크라테스 질문·모호성 원장·A/B/C Acceptance Guard·재진술 |
+| [Phase 17-L 리뷰](docs/reviews/phase-17l.md) | A/B/C 교차 검증, 실제 결함·조치·시나리오↔테스트·검증 증거 |
+| [docs/LLM_HANDOFF.md](docs/LLM_HANDOFF.md) | 다음 LLM 세션용 단일 진입점: 상태·읽기 순서·검증·불변·닫힌 Gate·갱신 체크리스트 |
+| [.agents/skills/abc-spec-change/SKILL.md](.agents/skills/abc-spec-change/SKILL.md) | 저장소 로컬 반복 워크플로 스킬(OpenSpec + 인터뷰 + 읽기 전용 A/B/C 검증) |
+| [OpenSpec 17-M 변경(아카이브)](openspec/changes/archive/2026-12-26-add-llm-handoff-workflow/proposal.md) | 문서·도구 전용 변경(`skip_specs: true`) 제안·설계·태스크 |
+| [Ouroboros 인터뷰 기록(17-M)](docs/interviews/2026-12-26-llm-handoff.md) | 다음 LLM 인수인계·스킬에 대한 인터뷰·모호성 원장·A/B/C Acceptance Guard |
+| [Phase 17-M 리뷰](docs/reviews/phase-17m.md) | 인수인계·스킬 A/B/C 검증, 반영·기각, 문서 동기화·검증 증거 |
+| [AGENTS.md](AGENTS.md) | 다음 에이전트용 OpenSpec·불변 계약·검증 안내 |
 | [docs/ROADMAP_PHASES.md](docs/ROADMAP_PHASES.md) | 인수자·LLM 공용: Gate·수용 기준·권장 구현 순서 |
 | [docs/NEXT_PHASES_HANDOFF.md](docs/NEXT_PHASES_HANDOFF.md) | 인수자·LLM 공용: 남은 페이즈별 재개 조건·구현·검증 순서 |
 | [DocumentOps 포트폴리오 사례 요약](docs/reference/DOCUMENTOPS_PORTFOLIO_CASE_STUDY.md) | 채용·포트폴리오용: 문제·설계·검증 근거·한계·60초 설명 |
-| [docs/reviews/](docs/reviews/) | Phase 0~12·14 전문가 A·B·C 교차 검증 기록 |
+| [docs/reviews/](docs/reviews/) | Phase 0~12·14·15·17·17-I~K·17-L·17-M 전문가 A·B·C 교차 검증 기록 |
 | [docs/reference/](docs/reference/) | 인수인계 원본 계획·실행 로그·데모 원고 |
 | [HANDOFF.md](HANDOFF.md) | 인수자용: 현재 상태·검증 증거·남은 작업·재개 절차 |
 | [handoff.seed.yaml](handoff.seed.yaml) | 기계 판독용 인수인계 상태(작업 ID·수용 기준) |

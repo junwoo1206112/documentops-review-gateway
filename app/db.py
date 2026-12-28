@@ -24,7 +24,8 @@ CREATE TABLE IF NOT EXISTS documents (
     duplicate_of TEXT,
     extractor_version TEXT NOT NULL,
     ruleset_version TEXT NOT NULL,
-    received_at TEXT NOT NULL
+    received_at TEXT NOT NULL,
+    revision INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_documents_status ON documents(status);
 CREATE INDEX IF NOT EXISTS idx_documents_sha ON documents(sha256);
@@ -157,6 +158,13 @@ class Database:
             }
             if "row_anchor" not in columns:
                 connection.execute("ALTER TABLE field_corrections ADD COLUMN row_anchor TEXT")
+            document_columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(documents)")
+            }
+            if "revision" not in document_columns:
+                connection.execute(
+                    "ALTER TABLE documents ADD COLUMN revision INTEGER NOT NULL DEFAULT 0"
+                )
 
     @contextmanager
     def transaction(self) -> Iterator[sqlite3.Connection]:
@@ -180,10 +188,17 @@ class Database:
             rows = connection.execute(
                 "SELECT id, doc_no, sha256, status FROM documents ORDER BY received_at, id"
             ).fetchall()
+            corrected = connection.execute(
+                "SELECT document_id, to_value_json FROM field_corrections "
+                "WHERE path = 'doc_no' ORDER BY id"
+            ).fetchall()
+        effective_doc_no = {
+            row["document_id"]: json.loads(row["to_value_json"]) for row in corrected
+        }
         return [
             ExistingDocument(
                 document_id=row["id"],
-                doc_no=row["doc_no"],
+                doc_no=effective_doc_no.get(row["id"], row["doc_no"]),
                 sha256=row["sha256"],
                 status=row["status"],
             )

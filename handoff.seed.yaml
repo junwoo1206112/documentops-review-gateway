@@ -1,7 +1,7 @@
 ﻿schema: handoff-seed-1
-as_of: "2026-11-27"
+as_of: "2026-12-26"
 project: documentops-review-gateway
-status: phase-17k-health-readiness
+status: phase-17m-llm-handoff
 language: ko
 
 goal: >
@@ -40,9 +40,9 @@ versions:
   vendor_registry: vendors-2026-11-26.1
 
 verified:
-  date: "2026-11-27"
+  date: "2026-12-26"
   platform: "Windows 11, Python 3.12.10"
-  tests_passed: 184
+  tests_passed: 212
   tests_collected_after_phase_6: 133
   dataset_check: pass
   evaluation_exit_code: 0
@@ -231,19 +231,52 @@ remaining:
       - "스크린리더로 업로드→판정 1회 점검"
     notes: "Phase 13의 사람 청취 기록은 docs/reviews/phase-13.md에 있다."
 
+  - id: R-009
+    title: 검토 일관성·감사 가시성·동시성 하드닝
+    priority: P1
+    state: complete
+    depends_on: [R-003, R-008]
+    acceptance:
+      - "수정 후 목록·상세 문서번호·중복 판정이 유효 값을 사용한다"
+      - "오래된 revision 쓰기는 409이고 성공 쓰기는 revision을 증가시킨다"
+      - "종료 상태와 공개 읽기 전용 모드에서도 수정 이력이 보인다"
+      - "파일 한도 이내 업로드가 멀티파트 오버헤드 때문에 거부되지 않는다"
+    done:
+      - "Phase 17-L, docs/reviews/phase-17l.md, tests/test_consistency.py"
+      - "OpenSpec 기준선·변경 명세와 Ouroboros 인터뷰 기록"
+    notes: "Phase 18 이상 인증·Postgres·세율 Gate는 열지 않는다."
+
+  - id: R-010
+    title: 다음 LLM용 인수인계와 반복 워크플로 스킬
+    priority: P1
+    state: complete
+    depends_on: [R-009]
+    acceptance:
+      - "docs/LLM_HANDOFF.md가 현재 상태·검증 명령·불변·닫힌 Gate·갱신 체크리스트를 제공한다"
+      - ".agents/skills/abc-spec-change/SKILL.md가 OpenSpec·인터뷰·A/B/C 검증·아카이브·무 push 커밋 절차를 제공한다"
+      - "tests/test_packaging.py가 인수인계·스킬 드리프트와 로컬 경로/비밀 패턴을 검사한다"
+    done:
+      - "Phase 17-M, docs/reviews/phase-17m.md, docs/interviews/2026-12-26-llm-handoff.md"
+      - "OpenSpec 문서·도구 변경 add-llm-handoff-workflow(skip_specs: true) 아카이브"
+    notes: "동작 계약·fixture·평가 기준선은 바꾸지 않았다. 원격 CI/Render는 이번 변경에서 재검증하지 않았다."
+
 do_not:
   - 실제 고객 문서나 개인정보를 추가하지 않는다.
   - 자동 승인, HOLD에서 APPROVED 직접 전이를 추가하지 않는다.
   - fixtures를 손으로 수정하지 않는다.
   - 검증 없이 CI 배지나 배포 URL을 주장하지 않는다.
   - p50/p95를 성과 수치로 README에 옮기지 않는다.
+  - 사용자 요청 없이 원격 push·배포를 하거나 읽기 전용 A/B/C 검토 외의 승인을 꾸며 내지 않는다.
+  - 임시 도구 폴더(.openspec-tmp/)나 로컬 절대 경로·비밀값을 추적 문서에 남기지 않는다.
 
 resume:
-  read_first: [HANDOFF.md, README.md, docs/ROADMAP_PHASES.md, docs/schema.md, docs/rules.md, docs/evaluation.md]
+  read_first: [docs/LLM_HANDOFF.md, AGENTS.md, HANDOFF.md, README.md, openspec/config.yaml, docs/ROADMAP_PHASES.md, docs/schema.md, docs/rules.md, docs/evaluation.md, .agents/skills/abc-spec-change/SKILL.md]
   gate: "python -m pytest -q && python tools/generate_dataset.py --check && python -m app.evaluate --dataset fixtures/evaluation"
   next: [P-001, actual_llm_provider, P-004, P-005, P-006]
   phase_plan: docs/ROADMAP_PHASES.md
   review_log: docs/reviews/phase-*.md
+  llm_handoff: docs/LLM_HANDOFF.md
+  workflow_skill: .agents/skills/abc-spec-change/SKILL.md
 
 
 
